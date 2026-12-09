@@ -539,6 +539,7 @@ export function Chips<T extends string>({
             alignItems: 'center',
             gap: 8,
             paddingVertical: 4,
+            paddingRight: 8,
           }}
         >
           {items}
@@ -742,25 +743,39 @@ export function UndoToast({
   onDismiss: () => void;
 }) {
   const { colors: c, isDark } = useApp();
+  const insets = useSafeAreaInsets();
+  const bottomOffset =
+    Platform.OS === 'ios'
+      ? Math.max(insets.bottom, 34) + 76
+      : Math.max(insets.bottom, 12) + 16;
+
+  useEffect(() => {
+    const timer = setTimeout(onDismiss, 5000);
+    return () => clearTimeout(timer);
+  }, [onDismiss]);
+
   return (
     <View
-      style={{
-        position: 'absolute',
-        left: 20,
-        right: 20,
-        bottom: 80,
-        backgroundColor: isDark ? c.elevated : '#222B45',
-        borderRadius: radius.md,
-        borderCurve: 'continuous',
-        paddingVertical: 11,
-        paddingHorizontal: 15,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: 10,
-        borderWidth: isDark ? 1 : 0,
-        borderColor: c.border,
-      }}
+      style={[
+        {
+          position: 'absolute',
+          left: 20,
+          right: 20,
+          bottom: bottomOffset,
+          backgroundColor: isDark ? c.elevated : '#222B45',
+          borderRadius: radius.md,
+          borderCurve: 'continuous',
+          paddingVertical: 12,
+          paddingHorizontal: 16,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 10,
+          borderWidth: isDark ? 1 : 0,
+          borderColor: c.border,
+        },
+        elevationStyle(3, isDark),
+      ]}
     >
       <Txt color="#FFFFFF" size={14} weight="500" style={{ flex: 1 }}>
         {message}
