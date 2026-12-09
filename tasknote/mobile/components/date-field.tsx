@@ -1,9 +1,12 @@
 import React, { useState } from 'react';
 import { Platform, View, Pressable } from 'react-native';
 import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
-import { Txt, Button } from './ui';
+import { AppIcon } from './app-icon';
+import { Txt } from './ui';
 import { useApp } from '../hooks/use-app';
-import { localDate } from '../services/dates';
+import { formatDueDate, localDate } from '../services/dates';
+import { radius } from '../theme/tokens';
+
 export function DateField({
   label,
   value,
@@ -19,6 +22,7 @@ export function DateField({
   const [mode, setMode] = useState<'date' | 'time' | null>(null);
   const [draft, setDraft] = useState(new Date());
   const date = value ? new Date(time ? value : value + 'T12:00:00') : new Date();
+
   function changed(event: DateTimePickerEvent, d?: Date) {
     if (event.type === 'dismissed') {
       setMode(null);
@@ -37,36 +41,65 @@ export function DateField({
     } else onChange(localDate(d));
     setMode(null);
   }
+
   return (
-    <View style={{ gap: 8 }}>
-      <Txt bold size={13}>
+    <View style={{ gap: 6 }}>
+      <Txt weight="600" size={13}>
         {label}
       </Txt>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        onPress={() => {
-          setDraft(date);
-          setMode('date');
-        }}
-        style={{
-          minHeight: 50,
-          padding: 14,
-          borderRadius: 13,
-          backgroundColor: c.surface,
-          borderWidth: 1,
-          borderColor: c.border,
-        }}
-      >
-        <Txt muted={!value}>
-          {value
-            ? time
-              ? new Date(value).toLocaleString()
-              : value
-            : 'Choose date' + (time ? ' and time' : '')}
-        </Txt>
-      </Pressable>
-      {value && <Button title="Clear" onPress={() => onChange(undefined)} secondary />}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={label}
+          onPress={() => {
+            setDraft(date);
+            setMode('date');
+          }}
+          style={({ pressed }) => ({
+            flex: 1,
+            minHeight: 50,
+            paddingHorizontal: 14,
+            borderRadius: radius.md,
+            backgroundColor: c.surface,
+            borderWidth: 1,
+            borderColor: value ? c.primary : c.border,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 10,
+            opacity: pressed ? 0.82 : 1,
+          })}
+        >
+          <AppIcon
+            name={time ? 'bell' : 'calendar'}
+            size={18}
+            color={value ? c.primary : c.muted}
+          />
+          <Txt muted={!value} size={15} style={{ flex: 1 }}>
+            {value
+              ? time
+                ? new Date(value).toLocaleString()
+                : formatDueDate(value)
+              : 'Choose date' + (time ? ' and time' : '')}
+          </Txt>
+        </Pressable>
+        {value && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Clear ${label.toLowerCase()}`}
+            onPress={() => onChange(undefined)}
+            style={{
+              minWidth: 48,
+              minHeight: 50,
+              borderRadius: radius.md,
+              backgroundColor: c.soft,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <AppIcon name="close" size={17} color={c.primary} />
+          </Pressable>
+        )}
+      </View>
       {mode && (
         <DateTimePicker
           key={mode}

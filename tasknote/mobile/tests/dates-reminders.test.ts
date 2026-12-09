@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dashboard, localDate, taskView, monthCells } from '../services/dates';
+import { dashboard, formatDueDate, localDate, taskView, monthCells } from '../services/dates';
 import {
   reconcileReminders,
   type Scheduled,
@@ -46,6 +46,14 @@ test('calendar uses local dates near midnight and handles leap years/month offse
   assert.equal(feb.length, 29);
   assert.equal(feb.at(-1), '2028-02-29');
   assert.equal(monthCells(new Date(2026, 11, 1)).filter((d) => d === null).length, 2);
+});
+test('formatDueDate returns human-readable localized labels while keeping ISO storage intact', () => {
+  const now = new Date(2026, 11, 10, 12, 0);
+  assert.equal(formatDueDate('2026-12-10', now), 'Today');
+  assert.equal(formatDueDate('2026-12-11', now), 'Tomorrow');
+  assert.equal(formatDueDate('2026-12-09', now), 'Yesterday');
+  assert.match(formatDueDate('2026-12-20', now), /Dec\s+20|20/);
+  assert.match(formatDueDate('2027-01-15', now), /2027/);
 });
 test('reminders schedule once, reschedule changed time/title and cancel completed/deleted tasks', async () => {
   let scheduled: Scheduled[] = [];

@@ -1,11 +1,43 @@
-# Infrastructure proposal
+# Infrastructure deployment
 
-`template.yaml` is source for review by the assigned AWS developer. No AWS configuration or deployment has been performed.
+`template.yaml` defines TaskNote's serverless backend: an email-based Cognito user pool and public mobile client, two on-demand DynamoDB tables (`TaskNoteTasks`, `TaskNoteNotes` with SSE enabled and PITR disabled for `dev`), a least-privilege Lambda execution role, one Node.js 22 Lambda (`index.handler`), an HTTP API v2 with Cognito JWT authorization (`aws.cognito.signin.user.admin`), CloudWatch log groups (7-day retention in `dev`), and CloudFormation outputs. See the [API contract](../docs/API.md) and [handoff checklist](../docs/AWS-HANDOFF.md).
 
-The template proposes an email-based Cognito pool/public client, two DynamoDB tables, a scoped Lambda execution role, one Node.js Lambda, an HTTP API with JWT authorization, log groups and outputs. Each route uses HTTP API payload 2.0. See the [API contract](../docs/API.md) and [handoff checklist](../docs/AWS-HANDOFF.md).
+## Deployed dev environment (`ap-southeast-2`)
 
-Before the AWS developer packages the template, build `backend/dist/index.js` using backend `npm run build`. `CodeUri` resolves relative to this template. This build only bundles source locally and does not contact AWS.
+- **Region:** `ap-southeast-2` (Sydney)
+- **Stack name:** `tasknote-dev`
+- **Parameters:** `AppName=tasknote`, `Environment=dev`, `TasksTableName=TaskNoteTasks`, `NotesTableName=TaskNoteNotes`, `LogRetentionDays=7`
 
-Parameters: AppName, Environment, TasksTableName, NotesTableName, LogRetentionDays. Table names must differ between stacks. Template outputs include all four public mobile configuration values, table names and function/log identifiers.
+## Redeploying updates
 
-Local `npm test` parses the YAML and checks the proposed routes/security settings. That does not validate the CloudFormation/SAM transform, region support, IAM provisioning, quotas, log delivery or live JWT behavior. Those checks remain the AWS developer's responsibility. Reference: [SAM JWT authorizers](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/serverless-controlling-access-to-apis-oauth2-authorizer.html).
+1. Build and test the backend bundle locally:
+   ```powershell
+   cd tasknote/backend
+   npm ci
+   npm test
+   npm run build
+   ```
+2. Validate and deploy via AWS SAM using your authenticated non-root profile:
+   ```powershell
+   cd ../infrastructure
+   sam validate --lint --template-file template.yaml --region ap-southeast-2
+   sam deploy --template-file template.yaml `
+     --stack-name tasknote-dev `
+     --region ap-southeast-2 `
+     --profile tasknote `
+     --capabilities CAPABILITY_IAM `
+     --resolve-s3 `
+     --parameter-overrides AppName=tasknote Environment=dev TasksTableName=TaskNoteTasks NotesTableName=TaskNoteNotes LogRetentionDays=7 `
+     --tags Project=TaskNote Environment=dev ManagedBy=SAM
+   ```
+
+## Cleanup
+
+Because `TasksTable`, `NotesTable`, and `UserPool` have `DeletionPolicy: Retain`, deleting the CloudFormation stack removes the API Gateway, Lambda, IAM role, and log groups while preserving data until you explicitly remove the retained resources:
+
+```powershell
+aws cloudformation delete-stack --stack-name tasknote-dev --region ap-southeast-2 --profile tasknote
+aws cloudformation wait stack-delete-complete --stack-name tasknote-dev --region ap-southeast-2 --profile tasknote
+```
+
+Then, only if you want to permanently destroy retained dev data, delete `TaskNoteTasks`, `TaskNoteNotes`, the Cognito User Pool, and the managed SAM S3 bucket.

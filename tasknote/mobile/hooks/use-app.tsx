@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, useColorScheme } from 'react-native';
+import { AccessibilityInfo, Appearance, AppState, useColorScheme } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import * as Crypto from 'expo-crypto';
@@ -16,29 +16,9 @@ import {
   setNotificationUser,
 } from '../services/notifications';
 import { reconcileReminders } from '../services/reminder-core';
+import { light, dark, type ThemeColors } from '../theme/tokens';
+export { light, dark };
 type Theme = 'system' | 'light' | 'dark';
-export const light = {
-  primary: '#1B4264',
-  accent: '#FFA400',
-  bg: '#F8FAFC',
-  surface: '#FFFFFF',
-  text: '#0F172A',
-  muted: '#64748B',
-  border: '#E2E8F0',
-  danger: '#B42338',
-  soft: '#EAF1F7',
-};
-export const dark = {
-  primary: '#8EC4F0',
-  accent: '#FFA400',
-  bg: '#0B1420',
-  surface: '#142233',
-  text: '#F1F5F9',
-  muted: '#A6B5C8',
-  border: '#2C3D51',
-  danger: '#FDA4AF',
-  soft: '#20374D',
-};
 interface Context {
   config: Config | null;
   auth: AuthService | null;
@@ -51,8 +31,9 @@ interface Context {
   logout: () => Promise<void>;
   theme: Theme;
   setTheme: (t: Theme) => Promise<void>;
-  colors: typeof light;
+  colors: ThemeColors;
   isDark: boolean;
+  reducedMotion: boolean;
   notifications: boolean;
   setNotifications: (enabled: boolean) => Promise<void>;
   preferencesReady: boolean;
@@ -71,10 +52,31 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [startupError, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
-  const [theme, setThemeState] = useState<Theme>('system');
+  const [theme, setThemeState] = useState<Theme>('light');
   const [notifications, setEnabled] = useState(false);
   const [preferencesReady, setReady] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(false);
   const system = useColorScheme();
+  useEffect(() => {
+    try {
+      Appearance.setColorScheme?.(theme === 'system' ? 'auto' : theme);
+    } catch {
+      /* Safe fallback in test/unsupported environments. */
+    }
+  }, [theme]);
+  useEffect(() => {
+    let mounted = true;
+    void AccessibilityInfo.isReduceMotionEnabled()
+      .then((v) => {
+        if (mounted) setReducedMotion(v);
+      })
+      .catch(() => {});
+    const sub = AccessibilityInfo.addEventListener?.('reduceMotionChanged', setReducedMotion);
+    return () => {
+      mounted = false;
+      sub?.remove?.();
+    };
+  }, []);
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) =>
       focusManager.setFocused(state === 'active'),
@@ -145,7 +147,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     let active = true;
     setReady(false);
     setEnabled(false);
-    setThemeState('system');
+    setThemeState('light');
     if (!session) {
       setReady(true);
       return;
@@ -155,7 +157,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         if (!active) return;
         if (raw) {
           const p = JSON.parse(raw);
-          setThemeState(['light', 'dark', 'system'].includes(p.theme) ? p.theme : 'system');
+          setThemeState(['light', 'dark', 'system'].includes(p.theme) ? p.theme : 'light');
           setEnabled(p.notifications === true);
         }
         setReady(true);
@@ -229,6 +231,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           },
           colors: isDark ? dark : light,
           isDark,
+          reducedMotion,
           notifications,
           setNotifications,
           preferencesReady,

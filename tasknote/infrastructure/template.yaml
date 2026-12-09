@@ -89,7 +89,7 @@ Resources:
       SSESpecification:
         SSEEnabled: true
       PointInTimeRecoverySpecification:
-        PointInTimeRecoveryEnabled: true
+        PointInTimeRecoveryEnabled: false
   NotesTable:
     Type: AWS::DynamoDB::Table
     DeletionPolicy: Retain
@@ -110,7 +110,7 @@ Resources:
       SSESpecification:
         SSEEnabled: true
       PointInTimeRecoverySpecification:
-        PointInTimeRecoveryEnabled: true
+        PointInTimeRecoveryEnabled: false
   ApiLogGroup:
     Type: AWS::Logs::LogGroup
     Properties:
@@ -164,7 +164,6 @@ Resources:
                 Resource: !GetAtt FunctionLogGroup.Arn
   ApiFunction:
     Type: AWS::Serverless::Function
-    DependsOn: FunctionLogGroup
     Properties:
       FunctionName: !Sub '${AppName}-${Environment}-api'
       Runtime: nodejs22.x

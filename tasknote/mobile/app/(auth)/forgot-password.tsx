@@ -1,15 +1,20 @@
 import { useState } from 'react';
+import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
-import { Screen, Heading, Field, Button, ErrorBox, Txt } from '../../components/ui';
+import { AppIcon } from '../../components/app-icon';
+import { Screen, Heading, Field, Button, ErrorBox, Txt, Card } from '../../components/ui';
 import { useApp } from '../../hooks/use-app';
+
 export default function Forgot() {
-  const { auth, config } = useApp();
+  const { auth, config, colors: c } = useApp();
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
+  const [visible, setVisible] = useState(false);
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+
   async function submit() {
     setBusy(true);
     setError('');
@@ -28,51 +33,84 @@ export default function Forgot() {
       setBusy(false);
     }
   }
+
   return (
     <Screen>
       <Heading
-        title="A fresh start"
+        title="Reset password"
         subtitle={
           sent
-            ? 'Enter your reset code and a new password.'
-            : 'We’ll send a reset code to your email.'
+            ? 'Enter the 6-digit code from your email and choose a new password.'
+            : 'We will send a password reset code to your email address.'
         }
         back
       />
       {config?.mode === 'mock' && (
-        <Txt muted>Local development: no email is sent. Reset code: 123456</Txt>
+        <Card style={{ backgroundColor: c.soft, padding: 14 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <AppIcon name="key" size={17} color={c.ink} />
+            <Txt size={13} muted>
+              Local development: no email is sent. Reset code: 123456
+            </Txt>
+          </View>
+        </Card>
       )}
-      <Field
-        label="Email address"
-        value={email}
-        onChangeText={setEmail}
-        editable={!sent}
-        autoCapitalize="none"
-        keyboardType="email-address"
-      />
-      {sent && (
-        <>
-          <Field
-            label="Reset code"
-            value={code}
-            onChangeText={setCode}
-            maxLength={6}
-            keyboardType="number-pad"
-          />
-          <Field
-            label="New password"
-            value={password}
-            onChangeText={setPassword}
-            secureTextEntry
-            autoCapitalize="none"
-          />
-          <Txt muted size={12}>
-            At least 8 characters with uppercase, lowercase and a number.
-          </Txt>
-        </>
-      )}
-      {error && <ErrorBox message={error} />}
-      <Button title={sent ? 'Reset password' : 'Send reset code'} busy={busy} onPress={submit} />
+      <Card style={{ gap: 14 }}>
+        <Field
+          label="Email address"
+          icon="mail"
+          value={email}
+          onChangeText={setEmail}
+          editable={!sent}
+          autoCapitalize="none"
+          keyboardType="email-address"
+        />
+        {sent && (
+          <>
+            <Field
+              label="Reset code"
+              icon="shield"
+              placeholder="000000"
+              value={code}
+              onChangeText={setCode}
+              maxLength={6}
+              keyboardType="number-pad"
+            />
+            <Field
+              label="New password"
+              icon="lock"
+              value={password}
+              onChangeText={setPassword}
+              secureTextEntry={!visible}
+              autoCapitalize="none"
+              right={
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={visible ? 'Hide password' : 'Show password'}
+                  onPress={() => setVisible((v) => !v)}
+                  style={{
+                    minWidth: 40,
+                    minHeight: 40,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <AppIcon
+                    name={visible ? 'eyeOff' : 'eye'}
+                    size={19}
+                    color={c.muted}
+                  />
+                </Pressable>
+              }
+            />
+            <Txt muted size={12}>
+              Use at least 8 characters with uppercase, lowercase, and a number.
+            </Txt>
+          </>
+        )}
+        {error && <ErrorBox message={error} />}
+        <Button title={sent ? 'Reset password' : 'Send reset code'} busy={busy} onPress={submit} />
+      </Card>
     </Screen>
   );
 }

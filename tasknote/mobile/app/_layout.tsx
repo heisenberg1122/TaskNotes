@@ -1,12 +1,28 @@
 import React, { useEffect } from 'react';
 import { Stack, router } from 'expo-router';
+import { ThemeProvider, DefaultTheme, DarkTheme } from 'expo-router/react-navigation';
 import { StatusBar } from 'expo-status-bar';
 import * as Notifications from 'expo-notifications';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import {
+  useFonts,
+  PlusJakartaSans_400Regular,
+  PlusJakartaSans_500Medium,
+  PlusJakartaSans_600SemiBold,
+  PlusJakartaSans_700Bold,
+} from '@expo-google-fonts/plus-jakarta-sans';
 import { AppProvider, useApp } from '../hooks/use-app';
 import { Screen, Skeleton, Heading, ErrorBox, Button, perform } from '../components/ui';
+
 function Navigation() {
-  const { session, loading, startupError, retry, isDark, data, auth, logout } = useApp();
+  const { session, loading, startupError, retry, isDark, colors: c, data, auth, logout } = useApp();
+  useFonts({
+    PlusJakartaSans_400Regular,
+    PlusJakartaSans_500Medium,
+    PlusJakartaSans_600SemiBold,
+    PlusJakartaSans_700Bold,
+  });
+
   useEffect(() => {
     if (!session) return;
     async function open(r: Notifications.NotificationResponse) {
@@ -25,10 +41,24 @@ function Navigation() {
     });
     return () => sub.remove();
   }, [session?.user.userId, data]);
+
+  const navTheme = {
+    ...(isDark ? DarkTheme : DefaultTheme),
+    colors: {
+      ...(isDark ? DarkTheme.colors : DefaultTheme.colors),
+      primary: c.primary,
+      background: c.bg,
+      card: c.bg,
+      text: c.text,
+      border: c.border,
+      notification: c.danger,
+    },
+  };
+
   if (loading)
     return (
       <Screen>
-        <Heading title="TaskNote" subtitle="A little clarity for your day." />
+        <Heading title="TaskNote" subtitle="Preparing your workspace." />
         <Skeleton />
       </Screen>
     );
@@ -41,9 +71,9 @@ function Navigation() {
       </Screen>
     );
   return (
-    <>
+    <ThemeProvider value={navTheme}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
-      <Stack screenOptions={{ headerShown: false }}>
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg } }}>
         <Stack.Protected guard={!session}>
           <Stack.Screen name="(auth)" />
         </Stack.Protected>
@@ -53,9 +83,10 @@ function Navigation() {
           <Stack.Screen name="note" />
         </Stack.Protected>
       </Stack>
-    </>
+    </ThemeProvider>
   );
 }
+
 export default function Root() {
   return (
     <SafeAreaProvider>
