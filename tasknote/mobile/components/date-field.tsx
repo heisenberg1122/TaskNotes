@@ -5,7 +5,7 @@ import { AppIcon } from './app-icon';
 import { Txt } from './ui';
 import { useApp } from '../hooks/use-app';
 import { formatDueDate, localDate } from '../services/dates';
-import { radius } from '../theme/tokens';
+import { elevationStyle, radius } from '../theme/tokens';
 
 export function DateField({
   label,
@@ -18,7 +18,7 @@ export function DateField({
   onChange: (v: string | undefined) => void;
   time?: boolean;
 }) {
-  const { colors: c } = useApp();
+  const { colors: c, isDark } = useApp();
   const [mode, setMode] = useState<'date' | 'time' | null>(null);
   const [draft, setDraft] = useState(new Date());
   const date = value ? new Date(time ? value : value + 'T12:00:00') : new Date();
@@ -55,19 +55,23 @@ export function DateField({
             setDraft(date);
             setMode('date');
           }}
-          style={({ pressed }) => ({
-            flex: 1,
-            minHeight: 50,
-            paddingHorizontal: 14,
-            borderRadius: radius.md,
-            backgroundColor: c.surface,
-            borderWidth: 1,
-            borderColor: value ? c.primary : c.border,
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 10,
-            opacity: pressed ? 0.82 : 1,
-          })}
+          style={({ pressed }) => [
+            {
+              flex: 1,
+              minHeight: 50,
+              paddingHorizontal: 14,
+              borderRadius: radius.md,
+              borderCurve: 'continuous',
+              backgroundColor: c.elevated,
+              borderWidth: 1,
+              borderColor: value ? c.primary : c.border,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 10,
+              opacity: pressed ? 0.82 : 1,
+            },
+            elevationStyle(1, isDark),
+          ]}
         >
           <AppIcon
             name={time ? 'bell' : 'calendar'}

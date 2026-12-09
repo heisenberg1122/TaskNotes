@@ -2,15 +2,16 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { AppIcon } from './app-icon';
 import { router } from 'expo-router';
-import { Screen, Heading, Field, Txt, Chips, Button, ErrorBox, Skeleton, Card } from './ui';
+import { AppIcon, type AppIconName } from './app-icon';
+import { Screen, Heading, Field, Txt, Button, ErrorBox, Skeleton, Card } from './ui';
 import { DateField } from './date-field';
 import { useRecords, useActions } from '../hooks/use-data';
 import { useApp } from '../hooks/use-app';
 import { taskSchema } from '../services/validation';
-import { radius } from '../theme/tokens';
-import type { Task, Note, TaskInput } from '../types';
+import { hapticSelection } from '../services/haptics';
+import { elevationStyle, radius, useLayout } from '../theme/tokens';
+import type { Task, Note, TaskInput, Priority, Status } from '../types';
 
 export function TaskEditorPage({ id, fromNote }: { id?: string; fromNote?: string }) {
   const r = useRecords();
@@ -41,7 +42,8 @@ export function TaskEditorPage({ id, fromNote }: { id?: string; fromNote?: strin
 function TaskEditor({ task, from, notes }: { task?: Task; from?: Note; notes: Note[] }) {
   const a = useActions();
   const app = useApp();
-  const { colors: c } = app;
+  const { colors: c, isDark } = app;
+  const layout = useLayout();
   const [error, setError] = useState('');
   const {
     control,
@@ -65,6 +67,8 @@ function TaskEditor({ task, from, notes }: { task?: Task; from?: Note; notes: No
   });
 
   const selected = watch('linkedNoteId');
+  const currentPriority = watch('priority');
+  const currentStatus = watch('status');
 
   const submit = handleSubmit(async (v) => {
     setError('');
@@ -99,6 +103,42 @@ function TaskEditor({ task, from, notes }: { task?: Task; from?: Note; notes: No
     }
     setValue('dueDate', value, { shouldValidate: true });
   }
+
+  const priorityOptions: {
+    value: Priority;
+    label: string;
+    activeBg: string;
+    activeFg: string;
+    dotColor: string;
+  }[] = [
+    { value: 'LOW', label: 'Low', activeBg: c.blue, activeFg: c.blueText, dotColor: c.blueText },
+    { value: 'MEDIUM', label: 'Medium', activeBg: c.oat, activeFg: c.oatText, dotColor: c.warning },
+    { value: 'HIGH', label: 'High', activeBg: c.dangerSoft, activeFg: c.danger, dotColor: c.danger },
+  ];
+
+  const statusOptions: {
+    value: Status;
+    label: string;
+    icon: AppIconName;
+    activeBg: string;
+    activeFg: string;
+  }[] = [
+    { value: 'PENDING', label: 'Pending', icon: 'circle', activeBg: c.blue, activeFg: c.blueText },
+    {
+      value: 'IN_PROGRESS',
+      label: 'In progress',
+      icon: 'sparkles',
+      activeBg: c.lavender,
+      activeFg: c.lavenderText,
+    },
+    {
+      value: 'COMPLETED',
+      label: 'Completed',
+      icon: 'checkCircle',
+      activeBg: c.sage,
+      activeFg: c.sageText,
+    },
+  ];
 
   return (
     <Screen>
@@ -144,26 +184,126 @@ function TaskEditor({ task, from, notes }: { task?: Task; from?: Note; notes: No
         />
       </Card>
 
-      <Card style={{ gap: 12 }}>
-        <Txt size={13} weight="600">
-          Priority
-        </Txt>
-        <Chips
-          values={['LOW', 'MEDIUM', 'HIGH'] as const}
-          value={watch('priority')}
-          onChange={(v) => setValue('priority', v)}
-          format={(v) => v[0] + v.slice(1).toLowerCase()}
-        />
+      <Card style={{ gap: 14 }}>
+        <View style={{ gap: 8 }}>
+          <Txt size={13} weight="600">
+            Priority
+          </Txt>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {priorityOptions.map((opt) => {
+              const active = currentPriority === opt.value;
+              return (
+                <Pressable
+                  key={opt.value}
+                  accessibilityRole="button"
+                  accessibilityLabel={opt.value}
+                  accessibilityState={{ selected: active }}
+                  onPress={() => {
+                    hapticSelection();
+                    setValue('priority', opt.value);
+                  }}
+                  style={({ pressed }) => [
+                    {
+                      flex: 1,
+                      minHeight: layout.minTouchTarget,
+                      paddingHorizontal: 10,
+                      paddingVertical: 10,
+                      borderRadius: radius.md,
+                      borderCurve: 'continuous',
+                      backgroundColor: active ? opt.activeBg : c.elevated,
+                      borderWidth: active ? 1.5 : 1,
+                      borderColor: active ? opt.activeFg : c.border,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 6,
+                      opacity: pressed ? 0.82 : 1,
+                    },
+                    elevationStyle(1, isDark),
+                  ]}
+                >
+                  {active ? (
+                    <AppIcon name="flag" size={13} color={opt.activeFg} weight="semibold" />
+                  ) : (
+                    <View
+                      style={{
+                        width: 7,
+                        height: 7,
+                        borderRadius: 3.5,
+                        backgroundColor: opt.dotColor,
+                      }}
+                    />
+                  )}
+                  <Txt
+                    size={13}
+                    weight={active ? '700' : '600'}
+                    color={active ? opt.activeFg : c.text}
+                    numberOfLines={1}
+                  >
+                    {opt.label}
+                  </Txt>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
 
-        <Txt size={13} weight="600" style={{ marginTop: 4 }}>
-          Status
-        </Txt>
-        <Chips
-          values={['PENDING', 'IN_PROGRESS', 'COMPLETED'] as const}
-          value={watch('status')}
-          onChange={(v) => setValue('status', v)}
-          format={(v) => (v === 'IN_PROGRESS' ? 'In progress' : v[0] + v.slice(1).toLowerCase())}
-        />
+        <View style={{ gap: 8 }}>
+          <Txt size={13} weight="600">
+            Status
+          </Txt>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {statusOptions.map((opt) => {
+              const active = currentStatus === opt.value;
+              return (
+                <Pressable
+                  key={opt.value}
+                  accessibilityRole="button"
+                  accessibilityLabel={opt.value}
+                  accessibilityState={{ selected: active }}
+                  onPress={() => {
+                    hapticSelection();
+                    setValue('status', opt.value);
+                  }}
+                  style={({ pressed }) => [
+                    {
+                      flexGrow: 1,
+                      minHeight: layout.minTouchTarget,
+                      paddingHorizontal: 12,
+                      paddingVertical: 10,
+                      borderRadius: radius.md,
+                      borderCurve: 'continuous',
+                      backgroundColor: active ? opt.activeBg : c.elevated,
+                      borderWidth: active ? 1.5 : 1,
+                      borderColor: active ? opt.activeFg : c.border,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 6,
+                      opacity: pressed ? 0.82 : 1,
+                    },
+                    elevationStyle(1, isDark),
+                  ]}
+                >
+                  <AppIcon
+                    name={opt.icon}
+                    size={14}
+                    color={active ? opt.activeFg : c.muted}
+                    weight={active ? 'semibold' : 'regular'}
+                  />
+                  <Txt
+                    size={13}
+                    weight={active ? '700' : '600'}
+                    color={active ? opt.activeFg : c.text}
+                    numberOfLines={1}
+                  >
+                    {opt.label}
+                  </Txt>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
       </Card>
 
       <Card style={{ gap: 12 }}>
@@ -191,7 +331,7 @@ function TaskEditor({ task, from, notes }: { task?: Task; from?: Note; notes: No
               onPress={() => setValue('linkedNoteId', undefined)}
               style={{ paddingVertical: 4, paddingHorizontal: 8 }}
             >
-              <Txt size={12} weight="600" color={c.primary}>
+              <Txt size={12} weight="600" color={c.blueText}>
                 Remove link
               </Txt>
             </Pressable>
@@ -215,37 +355,44 @@ function TaskEditor({ task, from, notes }: { task?: Task; from?: Note; notes: No
                   key={n.noteId}
                   accessibilityRole="button"
                   accessibilityState={{ selected: isSelected }}
-                  onPress={() => setValue('linkedNoteId', isSelected ? undefined : n.noteId)}
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    paddingHorizontal: 14,
-                    paddingVertical: 12,
-                    borderRadius: radius.md,
-                    backgroundColor: isSelected ? c.soft : c.bg,
-                    borderWidth: 1,
-                    borderColor: isSelected ? c.primary : c.border,
-                    gap: 10,
+                  onPress={() => {
+                    hapticSelection();
+                    setValue('linkedNoteId', isSelected ? undefined : n.noteId);
                   }}
+                  style={[
+                    {
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      paddingHorizontal: 14,
+                      paddingVertical: 12,
+                      borderRadius: radius.md,
+                      borderCurve: 'continuous',
+                      backgroundColor: isSelected ? c.oatSoft : c.elevated,
+                      borderWidth: isSelected ? 1.5 : 1,
+                      borderColor: isSelected ? c.oatText : c.border,
+                      gap: 10,
+                    },
+                    elevationStyle(1, isDark),
+                  ]}
                 >
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
                     <AppIcon
                       name="notes"
                       size={17}
-                      color={isSelected ? c.primary : c.muted}
+                      color={isSelected ? c.oatText : c.muted}
                     />
                     <Txt
                       size={14}
-                      weight={isSelected ? '600' : '400'}
-                      color={isSelected ? c.primary : c.text}
+                      weight={isSelected ? '600' : '500'}
+                      color={isSelected ? c.oatText : c.text}
                       numberOfLines={1}
                       style={{ flex: 1 }}
                     >
                       {n.title}
                     </Txt>
                   </View>
-                  {isSelected && <AppIcon name="checkCircle" size={18} color={c.primary} />}
+                  {isSelected && <AppIcon name="checkCircle" size={18} color={c.oatText} />}
                 </Pressable>
               );
             })}

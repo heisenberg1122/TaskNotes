@@ -354,7 +354,7 @@ export function Field({
   icon?: AppIconName;
   right?: React.ReactNode;
 }) {
-  const { colors: c } = useApp();
+  const { colors: c, isDark } = useApp();
   const [focused, setFocused] = useState(false);
   return (
     <View style={{ gap: 6 }}>
@@ -362,18 +362,21 @@ export function Field({
         {label}
       </Txt>
       <View
-        style={{
-          flexDirection: 'row',
-          alignItems: props.multiline ? 'flex-start' : 'center',
-          backgroundColor: c.surface,
-          borderWidth: 1,
-          borderColor: error ? c.danger : focused ? c.primary : c.border,
-          borderRadius: radius.md,
-          borderCurve: 'continuous',
-          paddingHorizontal: 14,
-          minHeight: 48,
-          gap: 10,
-        }}
+        style={[
+          {
+            flexDirection: 'row',
+            alignItems: props.multiline ? 'flex-start' : 'center',
+            backgroundColor: c.elevated,
+            borderWidth: focused || error ? 1.5 : 1,
+            borderColor: error ? c.danger : focused ? c.primary : c.border,
+            borderRadius: radius.md,
+            borderCurve: 'continuous',
+            paddingHorizontal: 14,
+            minHeight: 48,
+            gap: 10,
+          },
+          elevationStyle(1, isDark),
+        ]}
       >
         {icon && (
           <View style={props.multiline ? { marginTop: 14 } : undefined}>
@@ -1039,49 +1042,49 @@ export function TaskCard({ task, onToggle }: { task: Task; onToggle?: () => unkn
           task.priority !== 'LOW' ||
           task.status === 'IN_PROGRESS' ||
           task.linkedNoteId) && (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
-            {task.dueDate && (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                <AppIcon name="calendar" size={12} color={overdue ? c.danger : c.muted} />
-                <Txt size={12} weight={overdue ? '600' : '500'} color={overdue ? c.danger : c.muted}>
-                  {overdue ? `Overdue · ${formatDueDate(task.dueDate)}` : formatDueDate(task.dueDate)}
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
+              {task.dueDate && (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                  <AppIcon name="calendar" size={12} color={overdue ? c.danger : c.muted} />
+                  <Txt size={12} weight={overdue ? '600' : '500'} color={overdue ? c.danger : c.muted}>
+                    {overdue ? `Overdue · ${formatDueDate(task.dueDate)}` : formatDueDate(task.dueDate)}
+                  </Txt>
+                </View>
+              )}
+              {task.reminderAt && (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                  <AppIcon name="bell" size={12} color={c.muted} />
+                  <Txt size={12} muted>
+                    {new Date(task.reminderAt).toLocaleTimeString(undefined, {
+                      hour: 'numeric',
+                      minute: '2-digit',
+                    })}
+                  </Txt>
+                </View>
+              )}
+              {task.priority !== 'LOW' && !done && (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                  <AppIcon name="flag" size={11} color={p.fg} />
+                  <Txt size={12} weight="600" color={p.fg}>
+                    {p.label}
+                  </Txt>
+                </View>
+              )}
+              {task.status === 'IN_PROGRESS' && (
+                <Txt size={12} weight="600" color={c.lavenderText}>
+                  In progress
                 </Txt>
-              </View>
-            )}
-            {task.reminderAt && (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-                <AppIcon name="bell" size={12} color={c.muted} />
-                <Txt size={12} muted>
-                  {new Date(task.reminderAt).toLocaleTimeString(undefined, {
-                    hour: 'numeric',
-                    minute: '2-digit',
-                  })}
-                </Txt>
-              </View>
-            )}
-            {task.priority !== 'LOW' && !done && (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-                <AppIcon name="flag" size={11} color={p.fg} />
-                <Txt size={12} weight="600" color={p.fg}>
-                  {p.label}
-                </Txt>
-              </View>
-            )}
-            {task.status === 'IN_PROGRESS' && (
-              <Txt size={12} weight="600" color={c.lavenderText}>
-                In progress
-              </Txt>
-            )}
-            {task.linkedNoteId && (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-                <AppIcon name="notes" size={12} color={c.blueText} />
-                <Txt size={12} weight="500" color={c.blueText}>
-                  Note
-                </Txt>
-              </View>
-            )}
-          </View>
-        )}
+              )}
+              {task.linkedNoteId && (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                  <AppIcon name="notes" size={12} color={c.blueText} />
+                  <Txt size={12} weight="500" color={c.blueText}>
+                    Note
+                  </Txt>
+                </View>
+              )}
+            </View>
+          )}
       </Pressable>
     </View>
   );
