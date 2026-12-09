@@ -67,7 +67,8 @@ function NoteEditor({ note }: { note?: Note }) {
     setError('');
     try {
       const n = await a.run(() => a.data.saveNote(v, note?.noteId));
-      router.replace({ pathname: '/note/[id]', params: { id: n.noteId } });
+      if (note) router.dismissTo({ pathname: '/note/[id]', params: { id: n.noteId } });
+      else router.dismissTo({ pathname: '/(tabs)/notes', params: { created: n.noteId } });
     } catch (e) {
       setError((e as Error).message);
     }

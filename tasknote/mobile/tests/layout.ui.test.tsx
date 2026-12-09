@@ -5,6 +5,7 @@ import * as SecureStore from 'expo-secure-store';
 import * as Crypto from 'expo-crypto';
 import { StyleSheet } from 'react-native';
 import { MockAuth } from '../services/auth-core';
+import { localDate } from '../services/dates';
 
 const routes = {
   create: require('../app/create').default,
@@ -79,6 +80,40 @@ function collectNodes(node: unknown, predicate: (n: JsonNode) => boolean, out: J
 beforeEach(async () => {
   await AsyncStorage.clear();
   (SecureStore as unknown as { __reset: () => void }).__reset();
+});
+
+test('calendar keeps seven aligned columns and allows selecting Sunday across months', async () => {
+  const auth = new MockAuth(
+    SecureStore,
+    Crypto.randomUUID,
+    (s) => Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, s),
+    true,
+  );
+  await auth.register('Alex Rivera', 'alex@example.test', 'Password1');
+  await auth.verify('alex@example.test', '123456');
+  await auth.login('alex@example.test', 'Password1');
+  await renderRouter(routes, { initialUrl: '/calendar' });
+  await screen.findByText('Upcoming deadlines');
+
+  for (const label of ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']) {
+    expect(screen.getByText(label)).toBeTruthy();
+  }
+  const now = new Date();
+  for (const offset of [0, 1]) {
+    if (offset) await fireEvent.press(screen.getByRole('button', { name: 'Next month' }));
+    for (const row of screen.getAllByTestId(/^calendar-week-/)) {
+      expect(row.children).toHaveLength(7);
+    }
+    const first = new Date(now.getFullYear(), now.getMonth() + offset, 1, 12);
+    const sunday = new Date(first);
+    sunday.setDate(1 + ((7 - first.getDay()) % 7));
+    const date = localDate(sunday);
+    await fireEvent.press(screen.getByRole('button', { name: date }));
+    expect(screen.getByRole('button', { name: date }).props.accessibilityState.selected).toBe(true);
+    expect(screen.getByText(sunday.toLocaleDateString(undefined, {
+      weekday: 'short', month: 'long', day: 'numeric',
+    }))).toBeTruthy();
+  }
 });
 
 test('Tasks screen heading is visible and horizontal filter ScrollView cannot stretch vertically', async () => {

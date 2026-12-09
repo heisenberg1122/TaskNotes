@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { View, Pressable } from 'react-native';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { z } from 'zod';
 import { AppIcon } from './app-icon';
 import { Screen, Heading, Txt, Field, Button, ErrorBox, Card } from './ui';
@@ -14,14 +14,16 @@ export function AuthForm({ register = false }: { register?: boolean }) {
   const { auth, login, config, colors: c, isDark } = useApp();
   const [error, setError] = useState('');
   const [visible, setVisible] = useState(false);
+  const params = useLocalSearchParams<{ email?: string; notice?: string }>();
   const schema = register ? registerSchema : loginSchema.extend({ name: z.string() });
   const {
     control,
     handleSubmit,
+    getValues,
     formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(schema),
-    defaultValues: { name: '', email: '', password: '' },
+    defaultValues: { name: '', email: params.email ?? '', password: '' },
   });
 
   const submit = handleSubmit(async (v) => {
@@ -32,7 +34,9 @@ export function AuthForm({ register = false }: { register?: boolean }) {
         router.push({ pathname: '/(auth)/verify', params: { email: v.email } });
       } else await login(v.email, v.password);
     } catch (e) {
-      setError((e as Error).message);
+      if (!register && (e as Error).name === 'UserNotConfirmedException') {
+        router.push({ pathname: '/(auth)/verify', params: { email: v.email } });
+      } else setError((e as Error).message);
     }
   });
 
@@ -87,6 +91,16 @@ export function AuthForm({ register = false }: { register?: boolean }) {
             </Txt>
           </View>
         </Card>
+      )}
+
+      {!register && ['verified', 'reset'].includes(params.notice ?? '') && (
+        <View accessibilityLiveRegion="polite">
+          <Txt color={c.success} size={14}>
+            {params.notice === 'verified'
+              ? 'Email verified. You can now sign in.'
+              : 'Password updated. Sign in with your new password.'}
+          </Txt>
+        </View>
       )}
 
       <Card style={{ gap: 14 }}>
@@ -191,7 +205,9 @@ export function AuthForm({ register = false }: { register?: boolean }) {
           >
             <Pressable
               accessibilityRole="button"
-              onPress={() => router.push('/(auth)/forgot-password')}
+              accessibilityLabel="Forgot password?"
+              disabled={isSubmitting}
+              onPress={() => router.push({ pathname: '/(auth)/forgot-password', params: { email: getValues('email') } })}
               style={{ minHeight: 44, justifyContent: 'center' }}
             >
               <Txt color={c.primary} size={13} weight="600">
@@ -200,7 +216,9 @@ export function AuthForm({ register = false }: { register?: boolean }) {
             </Pressable>
             <Pressable
               accessibilityRole="button"
-              onPress={() => router.push('/(auth)/verify')}
+              accessibilityLabel="Verify email"
+              disabled={isSubmitting}
+              onPress={() => router.push({ pathname: '/(auth)/verify', params: { email: getValues('email') } })}
               style={{ minHeight: 44, justifyContent: 'center' }}
             >
               <Txt muted size={13} weight="500">

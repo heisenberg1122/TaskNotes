@@ -1,6 +1,6 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Pressable, StyleSheet, View } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useApp } from '../../hooks/use-app';
 import { useRecords, useActions } from '../../hooks/use-data';
 import { formatDueDate, localDate, taskView, type TaskView } from '../../services/dates';
@@ -178,6 +178,17 @@ export default function Tasks() {
   const [showFilters, setShowFilters] = useState(false);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [undo, setUndo] = useState<{ id: string; prev: Status; title: string } | null>(null);
+  const { created } = useLocalSearchParams<{ created?: string }>();
+
+  useEffect(() => {
+    if (!created) return;
+    setSearch('');
+    setView('All');
+    setStatus('Any status');
+    setPriority('Any priority');
+    setShowFilters(false);
+    router.setParams({ created: undefined });
+  }, [created]);
 
   const activeFilters =
     (status !== 'Any status' ? 1 : 0) +

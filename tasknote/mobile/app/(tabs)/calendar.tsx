@@ -29,6 +29,9 @@ export default function Calendar() {
   const [selected, setSelected] = useState(localDate());
   const today = localDate();
   const cells = monthCells(month);
+  const weeks = Array.from({ length: Math.ceil(cells.length / 7) }, (_, week) =>
+    Array.from({ length: 7 }, (_, day) => cells[week * 7 + day] ?? null),
+  );
   const tasks = r.tasks.filter((t) => t.dueDate === selected);
 
   const dateIndicators = new Map<string, string>();
@@ -146,8 +149,8 @@ export default function Calendar() {
         </View>
 
         <View style={{ flexDirection: 'row' }}>
-          {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, i) => (
-            <View key={i} style={{ width: `${100 / 7}%`, alignItems: 'center' }}>
+          {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
+            <View key={d} style={{ flex: 1, minWidth: 0, alignItems: 'center' }}>
               <Txt muted size={11} weight="700">
                 {d}
               </Txt>
@@ -155,54 +158,58 @@ export default function Calendar() {
           ))}
         </View>
 
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 4 }}>
-          {cells.map((date, i) => {
-            const isSelected = date === selected;
-            const isToday = date === today;
-            const dotColor = date ? dateIndicators.get(date) : undefined;
-            return (
-              <View key={date ?? i} style={{ width: `${100 / 7}%`, alignItems: 'center' }}>
-                {date ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`${date}${dotColor ? ', has tasks' : ''}`}
-                    accessibilityState={{ selected: isSelected }}
-                    onPress={() => {
-                      hapticSelection();
-                      setSelected(date);
-                    }}
-                    style={{
-                      width: 40,
-                      height: 44,
-                      justifyContent: 'center',
-                      alignItems: 'center',
-                      borderRadius: 12,
-                      backgroundColor: isSelected ? c.blue : 'transparent',
-                      borderWidth: !isSelected && isToday ? 1.5 : 0,
-                      borderColor: c.blueText,
-                      gap: 3,
-                    }}
-                  >
-                    <Txt
-                      size={14}
-                      weight={isSelected || isToday ? '700' : '500'}
-                      color={isSelected ? c.blueText : isToday ? c.ink : c.text}
-                    >
-                      {Number(date.slice(-2))}
-                    </Txt>
-                    <View
-                      style={{
-                        width: 5,
-                        height: 5,
-                        borderRadius: 3,
-                        backgroundColor: dotColor ?? 'transparent',
-                      }}
-                    />
-                  </Pressable>
-                ) : null}
-              </View>
-            );
-          })}
+        <View style={{ gap: 4 }}>
+          {weeks.map((week, weekIndex) => (
+            <View key={weekIndex} testID={`calendar-week-${weekIndex}`} style={{ flexDirection: 'row' }}>
+              {week.map((date, dayIndex) => {
+                const isSelected = date === selected;
+                const isToday = date === today;
+                const dotColor = date ? dateIndicators.get(date) : undefined;
+                return (
+                  <View key={date ?? dayIndex} style={{ flex: 1, minWidth: 0, minHeight: 44, alignItems: 'center' }}>
+                    {date ? (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`${date}${dotColor ? ', has tasks' : ''}`}
+                        accessibilityState={{ selected: isSelected }}
+                        onPress={() => {
+                          hapticSelection();
+                          setSelected(date);
+                        }}
+                        style={{
+                          width: 40,
+                          height: 44,
+                          justifyContent: 'center',
+                          alignItems: 'center',
+                          borderRadius: 12,
+                          backgroundColor: isSelected ? c.blue : 'transparent',
+                          borderWidth: !isSelected && isToday ? 1.5 : 0,
+                          borderColor: c.blueText,
+                          gap: 3,
+                        }}
+                      >
+                        <Txt
+                          size={14}
+                          weight={isSelected || isToday ? '700' : '500'}
+                          color={isSelected ? c.blueText : isToday ? c.ink : c.text}
+                        >
+                          {Number(date.slice(-2))}
+                        </Txt>
+                        <View
+                          style={{
+                            width: 5,
+                            height: 5,
+                            borderRadius: 3,
+                            backgroundColor: dotColor ?? 'transparent',
+                          }}
+                        />
+                      </Pressable>
+                    ) : null}
+                  </View>
+                );
+              })}
+            </View>
+          ))}
         </View>
       </View>
 
@@ -220,7 +227,7 @@ export default function Calendar() {
             })}
             count={tasks.length}
             action="Add task"
-            onPress={() => router.push('/task/new')}
+            onPress={() => router.push({ pathname: '/task/new', params: { dueDate: selected } })}
           />
           {tasks.length > 0 ? (
             <ListGroup>

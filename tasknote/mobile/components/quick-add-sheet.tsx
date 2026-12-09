@@ -161,7 +161,7 @@ export function QuickAddSheet({
                 onPress={() => {
                   hapticImpact();
                   onClose();
-                  router.push('/task/new');
+                  router.push({ pathname: '/task/new', params: { title, priority, dueDate } });
                 }}
                 style={{
                   minHeight: 36,

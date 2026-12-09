@@ -1,36 +1,62 @@
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { AppIcon } from '../../components/app-icon';
 import { Screen, Heading, Field, Button, ErrorBox, Txt, Card } from '../../components/ui';
 import { useApp } from '../../hooks/use-app';
+import { useCodeRequest } from '../../hooks/use-code-request';
+import { email as emailSchema, password as passwordSchema } from '../../services/validation';
 
 export default function Forgot() {
   const { auth, config, colors: c } = useApp();
-  const [email, setEmail] = useState('');
+  const params = useLocalSearchParams<{ email?: string }>();
+  const [email, setEmail] = useState(params.email ?? '');
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
   const [visible, setVisible] = useState(false);
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const request = useCodeRequest();
 
   async function submit() {
+    if (busy || request.busy || (!sent && request.seconds > 0)) return;
     setBusy(true);
     setError('');
+    setNotice('');
     try {
+      if (!emailSchema.safeParse(email).success) throw Error('Enter a valid email address.');
       if (!sent) {
-        await auth!.forgot(email);
+        if (!(await request.send(() => auth!.forgot(email)))) return;
         setSent(true);
       } else {
         if (!/^\d{6}$/.test(code)) throw Error('Enter the six-digit reset code.');
+        const validPassword = passwordSchema.safeParse(password);
+        if (!validPassword.success) throw Error(validPassword.error.issues[0].message);
         await auth!.reset(email, code, password);
-        router.replace('/(auth)/login');
+        router.replace({ pathname: '/(auth)/login', params: { email: email.trim(), notice: 'reset' } });
       }
     } catch (e) {
       setError((e as Error).message);
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function resend() {
+    if (busy || request.busy || request.seconds) return;
+    setError('');
+    setNotice('');
+    try {
+      if (await request.send(() => auth!.forgot(email))) {
+        setCode('');
+        setNotice(config?.mode === 'mock'
+          ? 'Development reset code is ready: 123456.'
+          : 'If this account is eligible, a new reset code will be sent. Check your inbox and spam folder.');
+      }
+    } catch (e) {
+      setError((e as Error).message);
     }
   }
 
@@ -61,7 +87,7 @@ export default function Forgot() {
           icon="mail"
           value={email}
           onChangeText={setEmail}
-          editable={!sent}
+          editable={!sent && !busy && !request.busy}
           autoCapitalize="none"
           keyboardType="email-address"
         />
@@ -75,6 +101,8 @@ export default function Forgot() {
               onChangeText={setCode}
               maxLength={6}
               keyboardType="number-pad"
+              autoComplete="one-time-code"
+              editable={!busy && !request.busy}
             />
             <Field
               label="New password"
@@ -83,6 +111,8 @@ export default function Forgot() {
               onChangeText={setPassword}
               secureTextEntry={!visible}
               autoCapitalize="none"
+              autoComplete="new-password"
+              editable={!busy && !request.busy}
               right={
                 <Pressable
                   accessibilityRole="button"
@@ -109,7 +139,17 @@ export default function Forgot() {
           </>
         )}
         {error && <ErrorBox message={error} />}
-        <Button title={sent ? 'Reset password' : 'Send reset code'} busy={busy} onPress={submit} />
+        {!!notice && <View accessibilityLiveRegion="polite"><Txt size={13} color={c.success}>{notice}</Txt></View>}
+        <Button title={sent ? 'Reset password' : 'Send reset code'} busy={busy}
+          disabled={request.busy || (!sent && request.seconds > 0)} onPress={submit} />
+        {sent && (
+          <>
+            <Button title={request.seconds ? `Resend code in ${request.seconds}s` : 'Resend reset code'}
+              secondary busy={request.busy} disabled={busy || request.seconds > 0} onPress={resend} />
+            <Button title="Use a different email" secondary disabled={busy || request.busy}
+              onPress={() => { setSent(false); setCode(''); setPassword(''); setError(''); setNotice(''); }} />
+          </>
+        )}
       </Card>
     </Screen>
   );

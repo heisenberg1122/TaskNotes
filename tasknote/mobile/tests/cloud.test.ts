@@ -64,6 +64,9 @@ test('Cognito public-client flows, secure sessions, token refresh and expiry wit
     const storage = secure();
     const auth = new CognitoAuth(config, storage);
     await auth.register('Alice', 'alice@example.test', 'Password1');
+    await auth.resend('ALICE@example.test');
+    assert.ok(calls.some((c) => c.target === 'ResendConfirmationCode' &&
+      c.body.ClientId === config.clientId && c.body.Username === 'alice@example.test'));
     await auth.verify('alice@example.test', '123456');
     await auth.forgot('alice@example.test');
     await auth.reset('alice@example.test', '123456', 'Newpass2');

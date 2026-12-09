@@ -46,6 +46,7 @@ export interface AuthService {
   login(email: string, password: string): Promise<Session>;
   register(name: string, email: string, password: string): Promise<void>;
   verify(email: string, code: string): Promise<void>;
+  resend(email: string): Promise<void>;
   forgot(email: string): Promise<void>;
   reset(email: string, code: string, password: string): Promise<void>;
   logout(): Promise<void>;

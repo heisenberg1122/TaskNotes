@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -10,7 +10,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useApp } from '../../hooks/use-app';
 import { useRecords } from '../../hooks/use-data';
 import { hapticImpact, hapticSelection } from '../../services/haptics';
@@ -133,6 +133,15 @@ export default function Notes() {
   const [tab, setTab] = useState<'all' | 'pinned'>('all');
   const [category, setCategory] = useState('All');
   const [grid, setGrid] = useState(true);
+  const { created } = useLocalSearchParams<{ created?: string }>();
+
+  useEffect(() => {
+    if (!created) return;
+    setSearch('');
+    setTab('all');
+    setCategory('All');
+    router.setParams({ created: undefined });
+  }, [created]);
 
   const linkCounts = useMemo(() => {
     const map = new Map<string, number>();

@@ -26,10 +26,17 @@ export class CognitoAuth implements AuthService {
       });
       const data = await r.json();
       if (!r.ok) {
-        const err = new Error(data.message ?? 'Authentication failed.');
-        err.name = String(data.__type ?? 'CognitoError')
+        const name = String(data.__type ?? 'CognitoError')
           .split('#')
           .pop()!;
+        const messages: Record<string, string> = {
+          CodeMismatchException: 'That code is incorrect. Check your email and try again.',
+          ExpiredCodeException: 'That code has expired. Request a new code below.',
+          LimitExceededException: 'Too many attempts. Please wait before trying again.',
+          TooManyRequestsException: 'Too many requests. Please wait before trying again.',
+        };
+        const err = new Error(messages[name] ?? data.message ?? 'Authentication failed.');
+        err.name = name;
         throw err;
       }
       return data;
@@ -87,6 +94,12 @@ export class CognitoAuth implements AuthService {
   }
   async forgot(email: string) {
     await this.call('ForgotPassword', {
+      ClientId: this.config.clientId,
+      Username: emailSchema.parse(email),
+    });
+  }
+  async resend(email: string) {
+    await this.call('ResendConfirmationCode', {
       ClientId: this.config.clientId,
       Username: emailSchema.parse(email),
     });

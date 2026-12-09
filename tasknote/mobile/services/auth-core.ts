@@ -50,7 +50,11 @@ export class MockAuth implements AuthService {
     const u = a.find((x) => x.email === emailSchema.parse(email));
     if (!u || u.verifier !== (await this.hash(u.salt + password)))
       throw Error('Email or password is incorrect.');
-    if (!u.verified) throw Error('Verify your email before signing in.');
+    if (!u.verified) {
+      const error = new Error('Verify your email before signing in.');
+      error.name = 'UserNotConfirmedException';
+      throw error;
+    }
     const { salt, verifier, verified, ...user } = u;
     this.session = {
       user,
@@ -71,6 +75,12 @@ export class MockAuth implements AuthService {
   }
   async forgot(email: string) {
     emailSchema.parse(email); /* Development code is displayed in the UI; no email is sent. */
+  }
+  async resend(email: string) {
+    const normalized = emailSchema.parse(email);
+    const account = (await this.accounts()).find((a) => a.email === normalized);
+    if (!account) throw Error('Account not found. Check your email address.');
+    if (account.verified) throw Error('This email is already verified. Return to sign in.');
   }
   async reset(email: string, code: string, password: string) {
     passwordSchema.parse(password);

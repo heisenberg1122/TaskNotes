@@ -1,9 +1,10 @@
-import { beforeEach, expect, test, jest } from '@jest/globals';
-import { renderRouter, screen, fireEvent, waitFor, testRouter } from 'expo-router/testing-library';
+import { afterEach, beforeEach, expect, test, jest } from '@jest/globals';
+import { renderRouter, screen, fireEvent, waitFor, testRouter, act } from 'expo-router/testing-library';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import * as Crypto from 'expo-crypto';
 import { MockAuth } from '../services/auth-core';
+import { LocalData } from '../services/local-data';
 
 const routes = {
   create: require('../app/create').default,
@@ -30,9 +31,11 @@ const routes = {
   'note/edit/[id]': require('../app/note/edit/[id]').default,
 };
 beforeEach(async () => {
+  jest.useRealTimers();
   await AsyncStorage.clear();
   (SecureStore as unknown as { __reset: () => void }).__reset();
 });
+afterEach(() => { jest.useRealTimers(); });
 test('a signed-out task deep link redirects to authentication', async () => {
   await renderRouter(routes, { initialUrl: '/task/00000000-0000-4000-8000-000000000001' });
   expect(await screen.findByText('Welcome back.')).toBeTruthy();
@@ -52,11 +55,15 @@ test('rendered registration, verification, login and task creation/status flow',
   await fireEvent.changeText(screen.getByLabelText('Password'), 'Password1');
   await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
   await screen.findByText('Hello, Alice.');
-  await fireEvent.press(screen.getByRole('button', { name: 'Create task' }));
+  expect(screen.queryByRole('button', { name: 'Create task' })).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Create task or note' }));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Add task' }));
   await fireEvent.changeText(await screen.findByLabelText('Task title'), 'Read chapter two');
   await fireEvent.changeText(screen.getByLabelText('Description'), 'Make a short summary');
   await fireEvent.press(screen.getByRole('button', { name: 'Create task' }));
-  await screen.findByText('Read chapter two');
+  await screen.findByRole('button', { name: 'Open task Read chapter two' });
+  expect(screen.queryByRole('button', { name: 'Edit task' })).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Open task Read chapter two' }));
   await fireEvent.press(await screen.findByRole('button', { name: 'Mark completed' }));
   await waitFor(() => expect(screen.getByRole('button', { name: 'Reopen task' })).toBeTruthy());
 });
@@ -81,6 +88,7 @@ test('restored session can create/pin a note, edit a conversion draft and open a
   await fireEvent.changeText(await screen.findByLabelText('Note title'), 'Reading plan');
   await fireEvent.changeText(screen.getByLabelText('Your note'), 'Start with chapter three');
   await fireEvent.press(screen.getByRole('button', { name: 'Save note' }));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Open note Reading plan' }));
   await fireEvent.press(await screen.findByRole('button', { name: 'Pin note' }));
   await screen.findByRole('button', { name: 'Unpin note' });
   await fireEvent.press(screen.getByRole('button', { name: 'Convert to task' }));
@@ -88,7 +96,7 @@ test('restored session can create/pin a note, edit a conversion draft and open a
   expect(screen.getByLabelText('Description').props.value).toBe('Start with chapter three');
   await fireEvent.changeText(screen.getByLabelText('Task title'), 'Read chapter three');
   await fireEvent.press(screen.getByRole('button', { name: 'Create task' }));
-  await screen.findByText('Read chapter three');
+  await fireEvent.press(await screen.findByRole('button', { name: 'Open task Read chapter three' }));
   await fireEvent.press(await screen.findByRole('button', { name: 'Remove link' }));
   await screen.findByText('No note linked.');
   await testRouter.navigate('/notes');
@@ -100,9 +108,89 @@ test('restored session can create/pin a note, edit a conversion draft and open a
   await testRouter.navigate('/profile');
   await screen.findByText('Sam Student');
   await fireEvent.press(screen.getByRole('button', { name: 'dark' }));
-  await waitFor(async () =>
-    expect(
-      await AsyncStorage.getItem(`tasknote:prefs:${(await auth.restore())!.user.userId}`),
-    ).toContain('"theme":"dark"'),
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'dark' }).props.accessibilityState.selected).toBe(true),
   );
+  expect(await AsyncStorage.getItem(`tasknote:prefs:${(await auth.restore())!.user.userId}`))
+    .toContain('"theme":"dark"');
+});
+
+test('unverified sign-in opens verification; resending can recover from failure and code entry can retry', async () => {
+  const auth = new MockAuth(SecureStore, Crypto.randomUUID,
+    (s) => Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, s), true);
+  await auth.register('Alex Rivera', 'alex@example.test', 'Password1');
+  const resend = jest.spyOn(MockAuth.prototype, 'resend').mockRejectedValueOnce(new Error('Connection lost. Try again.'));
+  try {
+    await renderRouter(routes, { initialUrl: '/login' });
+    await fireEvent.changeText(await screen.findByLabelText('Email address'), 'alex@example.test');
+    await fireEvent.changeText(screen.getByLabelText('Password'), 'Password1');
+    await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
+    await screen.findByText('Check your inbox');
+    expect(screen.getByLabelText('Email address').props.value).toBe('alex@example.test');
+    await fireEvent.press(screen.getByRole('button', { name: 'Resend code' }));
+    await screen.findByText('Connection lost. Try again.');
+    await fireEvent.press(screen.getByRole('button', { name: 'Resend code' }));
+    await screen.findByText('Development code is ready: 123456. No email is sent in local mode.');
+    expect(screen.getByRole('button', { name: /^Resend code in/ }).props.accessibilityState.disabled).toBe(true);
+    expect(resend).toHaveBeenCalledTimes(2);
+    await fireEvent.changeText(screen.getByLabelText('Verification code'), '000000');
+    await fireEvent.press(screen.getByRole('button', { name: 'Verify email' }));
+    await screen.findByText('Development verification code is 123456.');
+    await fireEvent.changeText(screen.getByLabelText('Verification code'), '123456');
+    await fireEvent.press(screen.getByRole('button', { name: 'Verify email' }));
+    await screen.findByText('Email verified. You can now sign in.');
+    expect(screen.getByLabelText('Email address').props.value).toBe('alex@example.test');
+  } finally { resend.mockRestore(); }
+});
+
+test('password recovery preserves email, resends after cooldown, and returns to sign-in after reset', async () => {
+  const auth = new MockAuth(SecureStore, Crypto.randomUUID,
+    (s) => Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, s), true);
+  await auth.register('Alex Rivera', 'alex@example.test', 'Password1');
+  await auth.verify('alex@example.test', '123456');
+  await renderRouter(routes, { initialUrl: '/login' });
+  await fireEvent.changeText(await screen.findByLabelText('Email address'), 'alex@example.test');
+  await fireEvent.press(screen.getByRole('button', { name: 'Forgot password?' }));
+  await screen.findByText('We will send a password reset code to your email address.');
+  expect((await screen.findByLabelText('Email address')).props.value).toBe('alex@example.test');
+  await fireEvent.press(screen.getByRole('button', { name: 'Send reset code' }));
+  await screen.findByLabelText('Reset code');
+  expect(screen.getByRole('button', { name: /^Resend code in/ }).props.accessibilityState.disabled).toBe(true);
+  await act(async () => { jest.advanceTimersByTime(31000); });
+  await fireEvent.press(await screen.findByRole('button', { name: 'Resend reset code' }));
+  await screen.findByText('Development reset code is ready: 123456.');
+  await fireEvent.changeText(screen.getByLabelText('Reset code'), '123456');
+  await fireEvent.changeText(screen.getByLabelText('New password'), 'Changed2');
+  await fireEvent.press(screen.getByRole('button', { name: 'Reset password' }));
+  await screen.findByText('Password updated. Sign in with your new password.');
+  await fireEvent.changeText(screen.getByLabelText('Password'), 'Changed2');
+  await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
+  await screen.findByText('Hello, Alex.');
+});
+
+test('failed task save preserves the draft; retry returns to an unfiltered list and details open only on tap', async () => {
+  const auth = new MockAuth(SecureStore, Crypto.randomUUID,
+    (s) => Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, s), true);
+  await auth.register('Alex Rivera', 'alex@example.test', 'Password1');
+  await auth.verify('alex@example.test', '123456');
+  await auth.login('alex@example.test', 'Password1');
+  await renderRouter(routes, { initialUrl: '/tasks' });
+  await fireEvent.press(await screen.findByRole('button', { name: 'Completed' }));
+  await fireEvent.changeText(screen.getByLabelText('Search tasks'), 'unrelated');
+  await fireEvent.press(screen.getByRole('button', { name: 'Create task or note' }));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Add task' }));
+  await fireEvent.changeText(await screen.findByLabelText('Task title'), 'Prepare presentation');
+  const save = jest.spyOn(LocalData.prototype, 'saveTask').mockRejectedValueOnce(new Error('Could not save. Try again.'));
+  try {
+    await fireEvent.press(screen.getByRole('button', { name: 'Create task' }));
+    await screen.findByText('Could not save. Try again.');
+    expect(screen.getByLabelText('Task title').props.value).toBe('Prepare presentation');
+    await fireEvent.press(screen.getByRole('button', { name: 'Create task' }));
+    await screen.findByRole('button', { name: 'Open task Prepare presentation' });
+    expect(screen.getByLabelText('Search tasks').props.value).toBe('');
+    expect(screen.getByRole('button', { name: 'All' }).props.accessibilityState.selected).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Edit task' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Open task Prepare presentation' }));
+    await screen.findByRole('button', { name: 'Edit task' });
+  } finally { save.mockRestore(); }
 });

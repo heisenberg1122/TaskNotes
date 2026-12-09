@@ -13,7 +13,7 @@ import { hapticSelection } from '../services/haptics';
 import { elevationStyle, radius, useLayout } from '../theme/tokens';
 import type { Task, Note, TaskInput, Priority, Status } from '../types';
 
-export function TaskEditorPage({ id, fromNote }: { id?: string; fromNote?: string }) {
+export function TaskEditorPage({ id, fromNote, draft }: { id?: string; fromNote?: string; draft?: Partial<TaskInput> }) {
   const r = useRecords();
   if (r.loading)
     return (
@@ -36,10 +36,10 @@ export function TaskEditorPage({ id, fromNote }: { id?: string; fromNote?: strin
         <Txt muted>It may have been deleted or belong to another account.</Txt>
       </Screen>
     );
-  return <TaskEditor key={id ?? fromNote ?? 'new'} task={task} from={note} notes={r.notes} />;
+  return <TaskEditor key={id ?? fromNote ?? 'new'} task={task} from={note} notes={r.notes} draft={draft} />;
 }
 
-function TaskEditor({ task, from, notes }: { task?: Task; from?: Note; notes: Note[] }) {
+function TaskEditor({ task, from, notes, draft }: { task?: Task; from?: Note; notes: Note[]; draft?: Partial<TaskInput> }) {
   const a = useActions();
   const app = useApp();
   const { colors: c, isDark } = app;
@@ -54,11 +54,11 @@ function TaskEditor({ task, from, notes }: { task?: Task; from?: Note; notes: No
   } = useForm<TaskInput>({
     resolver: zodResolver(taskSchema),
     defaultValues: {
-      title: task?.title ?? from?.title ?? '',
+      title: task?.title ?? from?.title ?? draft?.title ?? '',
       description: task?.description ?? from?.content ?? '',
       status: task?.status ?? 'PENDING',
-      priority: task?.priority ?? 'MEDIUM',
-      dueDate: task?.dueDate,
+      priority: task?.priority ?? draft?.priority ?? 'MEDIUM',
+      dueDate: task?.dueDate ?? draft?.dueDate,
       reminderAt: task?.reminderAt,
       linkedNoteId:
         from?.noteId ??
@@ -84,7 +84,8 @@ function TaskEditor({ task, from, notes }: { task?: Task; from?: Note; notes: No
       const saved = await a.run(() =>
         from ? a.data.convert(from.noteId, v) : a.data.saveTask(v, task?.taskId),
       );
-      router.replace({ pathname: '/task/[id]', params: { id: saved.taskId } });
+      if (task) router.dismissTo({ pathname: '/task/[id]', params: { id: saved.taskId } });
+      else router.dismissTo({ pathname: '/(tabs)/tasks', params: { created: saved.taskId } });
     } catch (e) {
       setError((e as Error).message);
     }

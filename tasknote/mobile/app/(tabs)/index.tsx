@@ -773,31 +773,6 @@ export default function Home() {
                       </Txt>
                     </View>
                   </View>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Create task"
-                    onPress={() => {
-                      hapticImpact();
-                      router.push('/task/new');
-                    }}
-                    style={({ pressed }) => ({
-                      minHeight: layout.minTouchTarget,
-                      paddingHorizontal: 16,
-                      borderRadius: radius.md,
-                      borderCurve: 'continuous',
-                      backgroundColor: c.primary,
-                      alignSelf: 'flex-start',
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 7,
-                      opacity: pressed ? 0.85 : 1,
-                    })}
-                  >
-                    <AppIcon name="add" size={16} color={c.onPrimary} weight="bold" />
-                    <Txt size={14} weight="600" color={c.onPrimary}>
-                      Create task
-                    </Txt>
-                  </Pressable>
                 </View>
               )}
 
