@@ -1,0 +1,288 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: TaskNote proposed infrastructure. Review and deploy only by the assigned AWS developer.
+Parameters:
+  AppName:
+    Type: String
+    Default: tasknote
+    AllowedPattern: '[a-z][a-z0-9-]{2,30}'
+  Environment:
+    Type: String
+    Default: dev
+    AllowedValues: [dev, staging, prod]
+  TasksTableName:
+    Type: String
+    Default: TaskNoteTasks
+    AllowedPattern: '[A-Za-z0-9_.-]{3,255}'
+  NotesTableName:
+    Type: String
+    Default: TaskNoteNotes
+    AllowedPattern: '[A-Za-z0-9_.-]{3,255}'
+  LogRetentionDays:
+    Type: Number
+    Default: 14
+    AllowedValues: [7, 14, 30, 60, 90]
+Resources:
+  UserPool:
+    Type: AWS::Cognito::UserPool
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      UserPoolName: !Sub '${AppName}-${Environment}'
+      UsernameAttributes: [email]
+      UsernameConfiguration:
+        CaseSensitive: false
+      AutoVerifiedAttributes: [email]
+      AccountRecoverySetting:
+        RecoveryMechanisms:
+          - Name: verified_email
+            Priority: 1
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 8
+          RequireLowercase: true
+          RequireUppercase: true
+          RequireNumbers: true
+          RequireSymbols: false
+      Schema:
+        - Name: email
+          Required: true
+          Mutable: true
+        - Name: name
+          Required: true
+          Mutable: true
+  UserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      UserPoolId: !Ref UserPool
+      ClientName: !Sub '${AppName}-${Environment}-mobile'
+      GenerateSecret: false
+      PreventUserExistenceErrors: ENABLED
+      EnableTokenRevocation: true
+      ExplicitAuthFlows: [ALLOW_USER_PASSWORD_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
+      AccessTokenValidity: 60
+      IdTokenValidity: 60
+      RefreshTokenValidity: 30
+      TokenValidityUnits:
+        AccessToken: minutes
+        IdToken: minutes
+        RefreshToken: days
+      ReadAttributes: [email, email_verified, name, sub]
+      WriteAttributes: [email, name]
+  TasksTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: !Ref TasksTableName
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: userId
+          AttributeType: S
+        - AttributeName: taskId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: userId
+          KeyType: HASH
+        - AttributeName: taskId
+          KeyType: RANGE
+      SSESpecification:
+        SSEEnabled: true
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+  NotesTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: !Ref NotesTableName
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: userId
+          AttributeType: S
+        - AttributeName: noteId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: userId
+          KeyType: HASH
+        - AttributeName: noteId
+          KeyType: RANGE
+      SSESpecification:
+        SSEEnabled: true
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+  ApiLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/tasknote/${AppName}/${Environment}/http-api'
+      RetentionInDays: !Ref LogRetentionDays
+  FunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AppName}-${Environment}-api'
+      RetentionInDays: !Ref LogRetentionDays
+  Api:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      Name: !Sub '${AppName}-${Environment}'
+      StageName: '$default'
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 50
+        ThrottlingRateLimit: 25
+      AccessLogSettings:
+        DestinationArn: !GetAtt ApiLogGroup.Arn
+        Format: '{"requestId":"$context.requestId","routeKey":"$context.routeKey","status":"$context.status","integrationError":"$context.integrationErrorMessage"}'
+      Auth:
+        DefaultAuthorizer: CognitoJwt
+        Authorizers:
+          CognitoJwt:
+            IdentitySource: '$request.header.Authorization'
+            AuthorizationScopes: [aws.cognito.signin.user.admin]
+            JwtConfiguration:
+              issuer: !Sub 'https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${UserPool}'
+              audience: [!Ref UserPoolClient]
+  FunctionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: TaskNoteDataAndLogs
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [dynamodb:GetItem, dynamodb:Query, dynamodb:PutItem, dynamodb:DeleteItem]
+                Resource: [!GetAtt TasksTable.Arn, !GetAtt NotesTable.Arn]
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt FunctionLogGroup.Arn
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: FunctionLogGroup
+    Properties:
+      FunctionName: !Sub '${AppName}-${Environment}-api'
+      Runtime: nodejs22.x
+      Architectures: [x86_64]
+      CodeUri: ../backend/dist/
+      Handler: index.handler
+      Role: !GetAtt FunctionRole.Arn
+      Timeout: 15
+      MemorySize: 256
+      Environment:
+        Variables:
+          TASKS_TABLE: !Ref TasksTable
+          NOTES_TABLE: !Ref NotesTable
+          NODE_ENV: production
+      LoggingConfig:
+        LogFormat: JSON
+        LogGroup: !Ref FunctionLogGroup
+      Events:
+        ListTasks:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Path: /tasks, Method: GET, PayloadFormatVersion: '2.0' }
+        CreateTask:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Path: /tasks, Method: POST, PayloadFormatVersion: '2.0' }
+        GetTask:
+          Type: HttpApi
+          Properties:
+            { ApiId: !Ref Api, Path: '/tasks/{taskId}', Method: GET, PayloadFormatVersion: '2.0' }
+        UpdateTask:
+          Type: HttpApi
+          Properties:
+            { ApiId: !Ref Api, Path: '/tasks/{taskId}', Method: PATCH, PayloadFormatVersion: '2.0' }
+        DeleteTask:
+          Type: HttpApi
+          Properties:
+            {
+              ApiId: !Ref Api,
+              Path: '/tasks/{taskId}',
+              Method: DELETE,
+              PayloadFormatVersion: '2.0',
+            }
+        UpdateStatus:
+          Type: HttpApi
+          Properties:
+            {
+              ApiId: !Ref Api,
+              Path: '/tasks/{taskId}/status',
+              Method: PATCH,
+              PayloadFormatVersion: '2.0',
+            }
+        LinkNote:
+          Type: HttpApi
+          Properties:
+            {
+              ApiId: !Ref Api,
+              Path: '/tasks/{taskId}/link-note',
+              Method: PATCH,
+              PayloadFormatVersion: '2.0',
+            }
+        UnlinkNote:
+          Type: HttpApi
+          Properties:
+            {
+              ApiId: !Ref Api,
+              Path: '/tasks/{taskId}/link-note',
+              Method: DELETE,
+              PayloadFormatVersion: '2.0',
+            }
+        ListNotes:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Path: /notes, Method: GET, PayloadFormatVersion: '2.0' }
+        CreateNote:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Path: /notes, Method: POST, PayloadFormatVersion: '2.0' }
+        GetNote:
+          Type: HttpApi
+          Properties:
+            { ApiId: !Ref Api, Path: '/notes/{noteId}', Method: GET, PayloadFormatVersion: '2.0' }
+        UpdateNote:
+          Type: HttpApi
+          Properties:
+            { ApiId: !Ref Api, Path: '/notes/{noteId}', Method: PATCH, PayloadFormatVersion: '2.0' }
+        DeleteNote:
+          Type: HttpApi
+          Properties:
+            {
+              ApiId: !Ref Api,
+              Path: '/notes/{noteId}',
+              Method: DELETE,
+              PayloadFormatVersion: '2.0',
+            }
+        ConvertNote:
+          Type: HttpApi
+          Properties:
+            {
+              ApiId: !Ref Api,
+              Path: '/notes/{noteId}/convert-to-task',
+              Method: POST,
+              PayloadFormatVersion: '2.0',
+            }
+Outputs:
+  ApiUrl:
+    Value: !Sub 'https://${Api}.execute-api.${AWS::Region}.${AWS::URLSuffix}'
+  AwsRegion:
+    Value: !Ref AWS::Region
+  CognitoUserPoolId:
+    Value: !Ref UserPool
+  CognitoClientId:
+    Value: !Ref UserPoolClient
+  TasksTableName:
+    Value: !Ref TasksTable
+  NotesTableName:
+    Value: !Ref NotesTable
+  LambdaFunctionName:
+    Value: !Ref ApiFunction
+  LambdaHandler:
+    Value: index.handler
+  ApiLogGroup:
+    Value: !Ref ApiLogGroup
+  FunctionLogGroup:
+    Value: !Ref FunctionLogGroup

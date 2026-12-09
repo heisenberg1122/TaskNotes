@@ -1,0 +1,41 @@
+process.env.EXPO_PUBLIC_APP_MODE = 'mock';
+jest.mock('@react-native-async-storage/async-storage', () =>
+  require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
+jest.mock('expo-secure-store', () => {
+  const values = new Map();
+  return {
+    getItemAsync: jest.fn(async (key) => values.get(key) ?? null),
+    setItemAsync: jest.fn(async (key, value) => {
+      values.set(key, value);
+    }),
+    deleteItemAsync: jest.fn(async (key) => {
+      values.delete(key);
+    }),
+    __reset: () => values.clear(),
+  };
+});
+jest.mock('expo-crypto', () => ({
+  randomUUID: () => require('node:crypto').randomUUID(),
+  CryptoDigestAlgorithm: { SHA256: 'SHA256' },
+  digestStringAsync: async (_algorithm, value) =>
+    require('node:crypto').createHash('sha256').update(value).digest('hex'),
+}));
+jest.mock('expo-notifications', () => ({
+  setNotificationHandler: jest.fn(),
+  getPermissionsAsync: async () => ({ granted: false }),
+  requestPermissionsAsync: async () => ({ granted: false }),
+  setNotificationChannelAsync: jest.fn(),
+  getAllScheduledNotificationsAsync: async () => [],
+  cancelScheduledNotificationAsync: jest.fn(),
+  scheduleNotificationAsync: jest.fn(async () => 'notification-id'),
+  addNotificationResponseReceivedListener: () => ({ remove: jest.fn() }),
+  getLastNotificationResponseAsync: async () => null,
+  AndroidImportance: { DEFAULT: 3 },
+  SchedulableTriggerInputTypes: { DATE: 'date' },
+}));
+jest.mock('@expo/vector-icons', () => ({ Ionicons: 'Icon' }));
+jest.mock(
+  'react-native-safe-area-context',
+  () => require('react-native-safe-area-context/jest/mock').default,
+);

@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "name": "TaskNote",
+    "slug": "tasknote",
+    "scheme": "tasknote",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "platforms": ["android", "ios"],
+    "android": { "package": "com.tasknote.mobile", "permissions": ["POST_NOTIFICATIONS"] },
+    "ios": { "bundleIdentifier": "com.tasknote.mobile", "supportsTablet": false },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-notifications",
+      "expo-status-bar",
+      "expo-font",
+      "expo-asset",
+      "@react-native-community/datetimepicker"
+    ]
+  }
+}

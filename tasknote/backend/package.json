@@ -1,0 +1,25 @@
+{
+  "name": "tasknote-backend",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "tsx watch local.ts",
+    "build": "tsc --noEmit && node build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts"
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.922.0",
+    "@aws-sdk/lib-dynamodb": "^3.922.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/aws-lambda": "^8.10.159",
+    "@types/node": "^24.10.0",
+    "esbuild": "^0.25.12",
+    "prettier": "^3.10.2",
+    "tsx": "^4.20.6",
+    "typescript": "~5.9.3",
+    "yaml": "^2.9.1"
+  }
+}
