@@ -557,8 +557,8 @@ export default function Home() {
                 alignItems: 'center',
                 paddingHorizontal: 8,
               }}
-              onLayout={() => {
-                if (!didInitialScroll.current) {
+              onContentSizeChange={(contentWidth) => {
+                if (!didInitialScroll.current && contentWidth > usableWidth) {
                   didInitialScroll.current = true;
                   scrollToIndex(todayIndex, false);
                 }
