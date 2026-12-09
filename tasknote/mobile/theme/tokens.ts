@@ -80,18 +80,78 @@ export const notePalette: Record<
   Record<Note['color'], { bg: string; soft: string; border: string; accent: string; label: string }>
 > = {
   light: {
-    sand: { bg: '#F4E4C8', soft: '#FAF2E4', border: '#EAD8B7', accent: '#6A4916', label: 'Warm Oat' },
-    blue: { bg: '#D8E7F5', soft: '#EEF5FC', border: '#C6DCEF', accent: '#1F4E7A', label: 'Powder Blue' },
-    mint: { bg: '#B9DCC5', soft: '#EAF5EE', border: '#A7D2B6', accent: '#1F5137', label: 'Soft Sage' },
-    lavender: { bg: '#E2DCF5', soft: '#F3F0FC', border: '#D3CBEF', accent: '#443578', label: 'Muted Lavender' },
-    rose: { bg: '#F5DFE6', soft: '#FCF2F5', border: '#EAD0D9', accent: '#7A2843', label: 'Soft Blush' },
+    sand: {
+      bg: '#F4E4C8',
+      soft: '#FAF2E4',
+      border: '#EAD8B7',
+      accent: '#6A4916',
+      label: 'Warm Oat',
+    },
+    blue: {
+      bg: '#D8E7F5',
+      soft: '#EEF5FC',
+      border: '#C6DCEF',
+      accent: '#1F4E7A',
+      label: 'Powder Blue',
+    },
+    mint: {
+      bg: '#B9DCC5',
+      soft: '#EAF5EE',
+      border: '#A7D2B6',
+      accent: '#1F5137',
+      label: 'Soft Sage',
+    },
+    lavender: {
+      bg: '#E2DCF5',
+      soft: '#F3F0FC',
+      border: '#D3CBEF',
+      accent: '#443578',
+      label: 'Muted Lavender',
+    },
+    rose: {
+      bg: '#F5DFE6',
+      soft: '#FCF2F5',
+      border: '#EAD0D9',
+      accent: '#7A2843',
+      label: 'Soft Blush',
+    },
   },
   dark: {
-    sand: { bg: '#332A1B', soft: '#272015', border: '#4A3C26', accent: '#E8CFA2', label: 'Warm Oat' },
-    blue: { bg: '#1C2C3D', soft: '#162230', border: '#2A4059', accent: '#9CC7F0', label: 'Powder Blue' },
-    mint: { bg: '#1E3529', soft: '#17271F', border: '#2B4C3B', accent: '#8CC8A3', label: 'Soft Sage' },
-    lavender: { bg: '#28233E', soft: '#1E1B2F', border: '#3A3359', accent: '#C5B9F2', label: 'Muted Lavender' },
-    rose: { bg: '#362029', soft: '#281820', border: '#4F2F3C', accent: '#F2B2C6', label: 'Soft Blush' },
+    sand: {
+      bg: '#332A1B',
+      soft: '#272015',
+      border: '#4A3C26',
+      accent: '#E8CFA2',
+      label: 'Warm Oat',
+    },
+    blue: {
+      bg: '#1C2C3D',
+      soft: '#162230',
+      border: '#2A4059',
+      accent: '#9CC7F0',
+      label: 'Powder Blue',
+    },
+    mint: {
+      bg: '#1E3529',
+      soft: '#17271F',
+      border: '#2B4C3B',
+      accent: '#8CC8A3',
+      label: 'Soft Sage',
+    },
+    lavender: {
+      bg: '#28233E',
+      soft: '#1E1B2F',
+      border: '#3A3359',
+      accent: '#C5B9F2',
+      label: 'Muted Lavender',
+    },
+    rose: {
+      bg: '#362029',
+      soft: '#281820',
+      border: '#4F2F3C',
+      accent: '#F2B2C6',
+      label: 'Soft Blush',
+    },
   },
 };
 
@@ -161,6 +221,17 @@ export const typography = {
     letterSpacing: 0.9,
   },
 };
+
+export const navigationStyle = {
+  height: 80,
+  itemHeight: 60,
+  addSize: 54,
+  addIconSize: 28,
+  iconSize: 23,
+  radius: 28,
+  maxWidth: 540,
+} as const;
+export const stationeryStyle = { width: 39, height: 42, paperWidth: 30, paperHeight: 36 } as const;
 
 /**
  * 4-Level Premium Elevation System (React Native 0.88 native boxShadow + subtle border clarity).

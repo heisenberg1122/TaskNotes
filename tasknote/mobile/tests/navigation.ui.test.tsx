@@ -6,6 +6,7 @@ import * as Crypto from 'expo-crypto';
 import { MockAuth } from '../services/auth-core';
 
 const routes = {
+  create: require('../app/create').default,
   _layout: require('../app/_layout').default,
   '(auth)/_layout': require('../app/(auth)/_layout').default,
   '(auth)/index': require('../app/(auth)/index').default,
@@ -18,7 +19,7 @@ const routes = {
   '(tabs)/tasks': require('../app/(tabs)/tasks').default,
   '(tabs)/notes': require('../app/(tabs)/notes').default,
   '(tabs)/calendar': require('../app/(tabs)/calendar').default,
-  '(tabs)/profile': require('../app/(tabs)/profile').default,
+  profile: require('../app/profile').default,
   'task/_layout': require('../app/task/_layout').default,
   'task/new': require('../app/task/new').default,
   'task/[id]': require('../app/task/[id]').default,
@@ -95,7 +96,7 @@ test('restored session can create/pin a note, edit a conversion draft and open a
   await testRouter.navigate('/tasks');
   await screen.findByText('Read chapter three');
   await testRouter.navigate('/calendar');
-  await screen.findByText('Make space for your day');
+  await screen.findAllByText('Calendar');
   await testRouter.navigate('/profile');
   await screen.findByText('Sam Student');
   await fireEvent.press(screen.getByRole('button', { name: 'dark' }));

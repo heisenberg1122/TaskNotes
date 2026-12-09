@@ -1,9 +1,9 @@
 import { Switch, View, Alert } from 'react-native';
-import { AppIcon } from '../../components/app-icon';
-import { useApp } from '../../hooks/use-app';
-import { useRecords } from '../../hooks/use-data';
-import { dashboard } from '../../services/dates';
-import { radius } from '../../theme/tokens';
+import { AppIcon } from '../components/app-icon';
+import { useApp } from '../hooks/use-app';
+import { useRecords } from '../hooks/use-data';
+import { dashboard } from '../services/dates';
+import { radius } from '../theme/tokens';
 import {
   Screen,
   Heading,
@@ -15,7 +15,7 @@ import {
   ErrorBox,
   Skeleton,
   perform,
-} from '../../components/ui';
+} from '../components/ui';
 
 export default function Profile() {
   const app = useApp();
@@ -35,7 +35,7 @@ export default function Profile() {
 
   return (
     <Screen refresh={r.refresh} refreshing={r.refreshing}>
-      <Heading title="Profile" subtitle="Account, appearance, and preferences." />
+      <Heading title="Profile" subtitle="Account, appearance, and preferences." back />
 
       <Card style={{ gap: 14 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
@@ -77,13 +77,7 @@ export default function Profile() {
           }}
         >
           <AppIcon
-            name={
-              isCloud
-                ? cloudOk
-                  ? 'cloudDone'
-                  : 'cloudOff'
-                : 'device'
-            }
+            name={isCloud ? (cloudOk ? 'cloudDone' : 'cloudOff') : 'device'}
             size={17}
             color={isCloud ? (cloudOk ? c.success : c.danger) : c.primary}
           />

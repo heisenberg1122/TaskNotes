@@ -18,6 +18,7 @@ import { hapticImpact, hapticSelection, hapticSuccess } from '../../services/hap
 import { elevationStyle, notePalette, radius, typography, useLayout } from '../../theme/tokens';
 import type { Note, Status, Task } from '../../types';
 import { AppIcon, type AppIconName } from '../../components/app-icon';
+import { BrandLockup } from '../../components/brand-lockup';
 import { QuickAddSheet } from '../../components/quick-add-sheet';
 import { Txt, UndoToast, Skeleton, ErrorBox, perform } from '../../components/ui';
 
@@ -43,19 +44,17 @@ function buildCalendarStrip(reference: Date) {
       monthShort: d.toLocaleDateString(undefined, { month: 'short' }),
       weekdayFull: d.toLocaleDateString(undefined, { weekday: 'long' }),
       monthDay: d.toLocaleDateString(undefined, { month: 'long', day: 'numeric' }),
-      fullLabel: d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }),
+      fullLabel: d.toLocaleDateString(undefined, {
+        weekday: 'long',
+        month: 'long',
+        day: 'numeric',
+      }),
     });
   }
   return days;
 }
 
-function EditorialTaskRow({
-  task,
-  onToggle,
-}: {
-  task: Task;
-  onToggle: () => void;
-}) {
+function EditorialTaskRow({ task, onToggle }: { task: Task; onToggle: () => void }) {
   const { colors: c, reducedMotion } = useApp();
   const layout = useLayout();
   const done = task.status === 'COMPLETED';
@@ -119,11 +118,7 @@ function EditorialTaskRow({
   if (task.priority === 'HIGH' && !done) metaParts.push('High priority');
   if (task.status === 'IN_PROGRESS') metaParts.push('In progress');
 
-  const ringColor = done
-    ? c.sageText
-    : overdue || task.priority === 'HIGH'
-      ? c.danger
-      : c.blueText;
+  const ringColor = done ? c.sageText : overdue || task.priority === 'HIGH' ? c.danger : c.blueText;
 
   return (
     <View
@@ -224,13 +219,7 @@ function EditorialTaskRow({
   );
 }
 
-function EditorialNotePreview({
-  note,
-  linkedCount,
-}: {
-  note: Note;
-  linkedCount: number;
-}) {
+function EditorialNotePreview({ note, linkedCount }: { note: Note; linkedCount: number }) {
   const { colors: c, isDark } = useApp();
   const tone = notePalette[isDark ? 'dark' : 'light'][note.color];
   return (
@@ -254,7 +243,14 @@ function EditorialNotePreview({
       ]}
     >
       <View style={{ gap: 7 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 6,
+          }}
+        >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
             <View
               style={{
@@ -285,7 +281,10 @@ function EditorialNotePreview({
 
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <Txt size={11} muted>
-          {new Date(note.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+          {new Date(note.updatedAt).toLocaleDateString(undefined, {
+            month: 'short',
+            day: 'numeric',
+          })}
         </Txt>
         {linkedCount > 0 && (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
@@ -308,6 +307,13 @@ export default function Home() {
   const a = useActions();
   const today = localDate();
   const [selectedDay, setSelectedDay] = useState(today);
+  const selectedDayRef = useRef(today);
+  function selectDay(day: string) {
+    if (selectedDayRef.current !== day) {
+      selectedDayRef.current = day;
+      setSelectedDay(day);
+    }
+  }
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [undo, setUndo] = useState<{ id: string; prev: Status; title: string } | null>(null);
   const stripRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
@@ -316,7 +322,11 @@ export default function Home() {
   const d = useMemo(() => dashboard(r.tasks, r.notes), [r.tasks, r.notes]);
   const stripDays = useMemo(() => buildCalendarStrip(new Date()), []);
   const todayIndex = useMemo(
-    () => Math.max(0, stripDays.findIndex((day) => day.iso === today)),
+    () =>
+      Math.max(
+        0,
+        stripDays.findIndex((day) => day.iso === today),
+      ),
     [stripDays, today],
   );
   const selectedMeta =
@@ -329,13 +339,13 @@ export default function Home() {
   const daySlotWidth = Math.max(46, Math.floor((usableWidth - 16) / 7));
 
   function scrollToIndex(index: number, animated: boolean) {
-    const targetX = Math.max(0, (index - 3) * daySlotWidth);
+    const targetX = Math.max(0, index * daySlotWidth);
     stripRef.current?.scrollTo({ x: targetX, animated });
   }
 
   function jumpToToday() {
     hapticSelection();
-    setSelectedDay(today);
+    selectDay(today);
     scrollToIndex(todayIndex, true);
   }
 
@@ -427,49 +437,20 @@ export default function Home() {
         >
           {/* Editorial Top Bar: Minimal Brand + Single Coherent Quick-Create & Profile */}
           <View style={{ gap: 10 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-                <View
-                  style={{
-                    width: 8,
-                    height: 8,
-                    borderRadius: 2.5,
-                    backgroundColor: c.ink,
-                  }}
-                />
-                <Txt color={c.muted} style={typography.eyebrow}>
-                  TASKNOTE
-                </Txt>
-              </View>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              }}
+            >
+              <BrandLockup />
 
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel="Quick add task"
-                  onPress={() => {
-                    hapticImpact();
-                    setQuickAddOpen(true);
-                  }}
-                  style={({ pressed }) => [
-                    {
-                      width: layout.minTouchTarget,
-                      height: layout.minTouchTarget,
-                      borderRadius: layout.minTouchTarget / 2,
-                      backgroundColor: c.primary,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      opacity: pressed ? 0.84 : 1,
-                    },
-                    elevationStyle(2, isDark),
-                  ]}
-                >
-                  <AppIcon name="add" size={20} color={c.onPrimary} weight="semibold" />
-                </Pressable>
-
-                <Pressable
-                  accessibilityRole="button"
                   accessibilityLabel="Open profile"
-                  onPress={() => router.push('/(tabs)/profile')}
+                  onPress={() => router.push('/profile')}
                   style={({ pressed }) => ({
                     width: layout.minTouchTarget,
                     height: layout.minTouchTarget,
@@ -494,18 +475,31 @@ export default function Home() {
               <Txt size={14} weight="500" color={c.muted}>
                 Hello, {session?.user.name.split(' ')[0] ?? 'there'}.
               </Txt>
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 8,
+                }}
+              >
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Open full calendar"
                   onPress={() => router.push('/(tabs)/calendar')}
-                  style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'baseline', gap: 7, flexWrap: 'wrap' }}
+                  style={{
+                    flex: 1,
+                    minWidth: 0,
+                    minHeight: layout.minTouchTarget,
+                    alignItems: 'flex-start',
+                    gap: 2,
+                  }}
                 >
-                  <Txt size={28} weight="700" color={c.ink} style={{ letterSpacing: -0.7 }}>
-                    {selectedMeta.monthDay}
-                  </Txt>
-                  <Txt size={22} weight="400" color={c.muted} style={{ letterSpacing: -0.4 }}>
+                  <Txt size={13} weight="500" color={c.muted}>
                     {selectedMeta.weekdayFull}
+                  </Txt>
+                  <Txt size={28} weight="700" color={c.ink} style={{ letterSpacing: -0.4 }}>
+                    {selectedMeta.monthDay}
                   </Txt>
                 </Pressable>
                 {selectedDay !== today && (
@@ -550,12 +544,27 @@ export default function Home() {
             <ScrollView
               ref={stripRef}
               horizontal
+              accessibilityLabel="Swipe to select a date"
               showsHorizontalScrollIndicator={false}
+              snapToInterval={daySlotWidth}
+              decelerationRate="fast"
+              scrollEventThrottle={32}
+              onScroll={(event) => {
+                const index = Math.max(
+                  0,
+                  Math.min(
+                    stripDays.length - 1,
+                    Math.round(event.nativeEvent.contentOffset.x / daySlotWidth),
+                  ),
+                );
+                const day = stripDays[index];
+                if (day) selectDay(day.iso);
+              }}
               style={{ flexGrow: 0, flexShrink: 0 }}
               contentContainerStyle={{
                 flexDirection: 'row',
                 alignItems: 'center',
-                paddingHorizontal: 8,
+                paddingHorizontal: (usableWidth - daySlotWidth) / 2,
               }}
               onContentSizeChange={(contentWidth) => {
                 if (!didInitialScroll.current && contentWidth > usableWidth) {
@@ -564,7 +573,7 @@ export default function Home() {
                 }
               }}
             >
-              {stripDays.map((day) => {
+              {stripDays.map((day, index) => {
                 const selected = day.iso === selectedDay;
                 const isToday = day.iso === today;
                 const isFirstOfMonth = day.dayNum === 1;
@@ -579,7 +588,8 @@ export default function Home() {
                     accessibilityState={{ selected }}
                     onPress={() => {
                       hapticSelection();
-                      setSelectedDay(day.iso);
+                      selectDay(day.iso);
+                      scrollToIndex(index, true);
                     }}
                     style={{
                       width: daySlotWidth,
@@ -667,7 +677,14 @@ export default function Home() {
                     elevationStyle(1, isDark),
                   ]}
                 >
-                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 12,
+                    }}
+                  >
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
                       <View
                         style={{
@@ -789,7 +806,13 @@ export default function Home() {
               {/* Tasks Section (Clean Level 0 hairline list on Pure White — only shown when account has tasks) */}
               {d.total > 0 && (
                 <View style={{ gap: 6 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                    }}
+                  >
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                       <Txt style={typography.sectionTitle}>
                         {selectedDay === today ? "Today's focus" : selectedMeta.monthDay}
@@ -801,9 +824,7 @@ export default function Home() {
                     <Pressable
                       accessibilityRole="button"
                       onPress={() =>
-                        selectedDay === today
-                          ? router.push('/(tabs)/tasks')
-                          : jumpToToday()
+                        selectedDay === today ? router.push('/(tabs)/tasks') : jumpToToday()
                       }
                       style={{
                         minHeight: layout.minTouchTarget,
@@ -873,9 +894,15 @@ export default function Home() {
 
               {/* Editorial Notes Section (Warm Oat invitation when empty; Level 2 raised stationery previews when populated) */}
               <View style={{ gap: 10 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                  }}
+                >
                   <Txt style={typography.sectionTitle}>
-                    {d.pinned.length > 0 ? 'Pinned notes' : 'Notebook'}
+                    {d.pinned.length > 0 ? 'Pinned notes' : 'Your notes'}
                   </Txt>
                   {r.notes.length > 0 && (
                     <Pressable

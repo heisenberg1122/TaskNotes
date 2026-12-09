@@ -16,7 +16,7 @@ import { Screen, Skeleton, Heading, ErrorBox, Button, perform } from '../compone
 
 function Navigation() {
   const { session, loading, startupError, retry, isDark, colors: c, data, auth, logout } = useApp();
-  useFonts({
+  const [fontsLoaded, fontError] = useFonts({
     PlusJakartaSans_400Regular,
     PlusJakartaSans_500Medium,
     PlusJakartaSans_600SemiBold,
@@ -55,7 +55,8 @@ function Navigation() {
     },
   };
 
-  if (loading)
+  // Mount text-heavy screens after fonts load so native text widths are measured correctly.
+  if (loading || (!fontsLoaded && !fontError))
     return (
       <Screen>
         <Heading title="TaskNote" subtitle="Preparing your workspace." />
@@ -81,6 +82,16 @@ function Navigation() {
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="task" />
           <Stack.Screen name="note" />
+          <Stack.Screen name="profile" />
+          <Stack.Screen
+            name="create"
+            options={{
+              presentation: 'formSheet',
+              sheetAllowedDetents: [0.4, 0.75],
+              sheetGrabberVisible: true,
+              contentStyle: { backgroundColor: c.bg },
+            }}
+          />
         </Stack.Protected>
       </Stack>
     </ThemeProvider>

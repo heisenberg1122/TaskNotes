@@ -130,6 +130,10 @@ export function Txt({
           fontFamily,
           fontSize: size,
           lineHeight: Math.round(size * 1.42),
+          // Reserve space for trailing glyph ink after the bundled fonts load on iOS.
+          paddingRight: 2,
+          paddingVertical: 1,
+          flexShrink: 1,
         },
         style,
       ]}
@@ -511,7 +515,8 @@ export function Chips<T extends string>({
           onChange(v);
         }}
         style={({ pressed }) => ({
-          minHeight: 36,
+          minHeight: layout.minTouchTarget,
+          flexShrink: 0,
           alignSelf: 'center',
           justifyContent: 'center',
           paddingHorizontal: 14,
@@ -523,7 +528,7 @@ export function Chips<T extends string>({
           opacity: pressed ? 0.8 : 1,
         })}
       >
-        <Txt size={13} weight="600" color={active ? activeFg : c.muted}>
+        <Txt size={13} weight="600" color={active ? activeFg : c.muted} style={{ flexShrink: 0 }}>
           {label}
         </Txt>
       </Pressable>
@@ -542,7 +547,7 @@ export function Chips<T extends string>({
             alignItems: 'center',
             gap: 8,
             paddingVertical: 4,
-            paddingRight: 8,
+            paddingRight: spacing.lg,
           }}
         >
           {items}

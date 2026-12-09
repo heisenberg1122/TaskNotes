@@ -1,5 +1,5 @@
 import { beforeEach, expect, test } from '@jest/globals';
-import { renderRouter, screen } from 'expo-router/testing-library';
+import { renderRouter, screen, fireEvent, waitFor } from 'expo-router/testing-library';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import * as Crypto from 'expo-crypto';
@@ -7,6 +7,7 @@ import { StyleSheet } from 'react-native';
 import { MockAuth } from '../services/auth-core';
 
 const routes = {
+  create: require('../app/create').default,
   _layout: require('../app/_layout').default,
   '(auth)/_layout': require('../app/(auth)/_layout').default,
   '(auth)/index': require('../app/(auth)/index').default,
@@ -19,7 +20,7 @@ const routes = {
   '(tabs)/tasks': require('../app/(tabs)/tasks').default,
   '(tabs)/notes': require('../app/(tabs)/notes').default,
   '(tabs)/calendar': require('../app/(tabs)/calendar').default,
-  '(tabs)/profile': require('../app/(tabs)/profile').default,
+  profile: require('../app/profile').default,
   'task/_layout': require('../app/task/_layout').default,
   'task/new': require('../app/task/new').default,
   'task/[id]': require('../app/task/[id]').default,
@@ -31,6 +32,35 @@ const routes = {
 };
 
 type JsonNode = { type?: string; props?: Record<string, unknown>; children?: unknown[] };
+
+function savePreview(path: string) {
+  const allowed = [
+    'style',
+    'contentContainerStyle',
+    'horizontal',
+    'accessibilityRole',
+    'accessibilityLabel',
+    'accessibilityState',
+    'testID',
+    'tintColor',
+    'name',
+    'aria-hidden',
+    'importantForAccessibility',
+  ];
+  require('node:fs').writeFileSync(
+    path,
+    JSON.stringify(screen.toJSON(), (key, value) => {
+      if (key === 'type' && typeof value !== 'string') return 'View';
+      if (key === 'props')
+        return Object.fromEntries(
+          allowed.filter((name) => value?.[name] !== undefined).map((name) => [name, value[name]]),
+        );
+      if (value && typeof value.__getValue === 'function') return value.__getValue();
+      if (typeof value === 'function' || typeof value === 'symbol') return undefined;
+      return value;
+    }),
+  );
+}
 
 function collectNodes(node: unknown, predicate: (n: JsonNode) => boolean, out: JsonNode[] = []) {
   if (!node || typeof node !== 'object') return out;
@@ -65,7 +95,7 @@ test('Tasks screen heading is visible and horizontal filter ScrollView cannot st
   await renderRouter(routes, { initialUrl: '/tasks' });
 
   // Editorial heading and compact filter chips must all be mounted and accessible
-  expect(await screen.findByText('Tasks')).toBeTruthy();
+  expect((await screen.findAllByText('Tasks')).length).toBeGreaterThan(0);
   expect(screen.getByLabelText('Search tasks')).toBeTruthy();
   for (const label of ['All', 'Today', 'Upcoming', 'Overdue', 'Completed']) {
     expect(screen.getByRole('button', { name: label })).toBeTruthy();
@@ -87,7 +117,7 @@ test('Tasks screen heading is visible and horizontal filter ScrollView cannot st
   const verticalScrollViews = scrollViews.filter((sv) => !sv.props?.horizontal);
   expect(verticalScrollViews.length).toBeGreaterThan(0);
   for (const sv of verticalScrollViews) {
-    const firstChild = (sv.children?.[0] as JsonNode | undefined);
+    const firstChild = sv.children?.[0] as JsonNode | undefined;
     const flatContent = StyleSheet.flatten(firstChild?.props?.style as never);
     expect(flatContent?.flexGrow).not.toBe(1);
   }
@@ -106,6 +136,50 @@ test('Home scrollable full-month calendar strip overrides flexGrow and renders e
 
   await renderRouter(routes, { initialUrl: '/' });
   expect(await screen.findByText('Hello, Alex.')).toBeTruthy();
+  if (process.env.TASKNOTE_PREVIEW === '1') {
+    savePreview('../../.preview/tasknote-light-tree.json');
+  }
+
+  expect(screen.getAllByRole('tab').map((tab) => tab.props.accessibilityLabel)).toEqual([
+    'Home',
+    'Tasks',
+    'Notes',
+    'Calendar',
+  ]);
+  expect(screen.queryByRole('tab', { name: 'Profile' })).toBeNull();
+  expect(screen.getByLabelText('Open profile')).toBeTruthy();
+  const rail = screen.getByLabelText('Swipe to select a date');
+  const dates = screen
+    .getAllByRole('button')
+    .filter((button) => typeof button.props.accessibilityState?.selected === 'boolean');
+  const width = rail.props.snapToInterval;
+  await fireEvent.scroll(rail, {
+    nativeEvent: {
+      contentOffset: { x: width * 4, y: 0 },
+      layoutMeasurement: { width: 343, height: 82 },
+      contentSize: { width: 2400, height: 82 },
+    },
+  });
+  await waitFor(() => expect(dates[4].props.accessibilityState.selected).toBe(true));
+  expect(screen.getByLabelText('Return to today')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Create task or note' }));
+  expect(await screen.findByRole('button', { name: 'Add task' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Add note' })).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Add note' }));
+  await screen.findByLabelText('Note title');
+  await fireEvent.press(screen.getByRole('button', { name: 'Go back' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Create task or note' }));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Add task' }));
+  await screen.findByLabelText('Task title');
+  await fireEvent.press(screen.getByRole('button', { name: 'Go back' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Open profile' }));
+  expect(await screen.findByText('Account, appearance, and preferences.')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'dark' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Go back' }));
+  await screen.findByText('Hello, Alex.');
+  if (process.env.TASKNOTE_PREVIEW === '1') {
+    savePreview('../../.preview/tasknote-dark-tree.json');
+  }
 
   const tree = screen.toJSON();
   const scrollViews = collectNodes(tree, (n) => n.type === 'RCTScrollView');

@@ -1,4 +1,10 @@
 process.env.EXPO_PUBLIC_APP_MODE = 'mock';
+if (process.env.TASKNOTE_PREVIEW === '1') {
+  require('react-native').Dimensions.set({
+    window: { width: 393, height: 852, scale: 1, fontScale: 1 },
+    screen: { width: 393, height: 852, scale: 1, fontScale: 1 },
+  });
+}
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );

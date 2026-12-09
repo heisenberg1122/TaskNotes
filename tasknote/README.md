@@ -81,7 +81,9 @@ tasknote/
 ├── mobile/
 │   ├── app/
 │   │   ├── (auth)/       # Login, registration, verify, forgot/reset
-│   │   ├── (tabs)/       # Home, Tasks, Notes, Calendar, Profile
+│   │   ├── (tabs)/       # Home, Tasks, Notes, Calendar; center create action
+│   │   ├── create.tsx    # Native sheet: add a task or a note
+│   │   ├── profile.tsx   # Open from the top-right avatar
 │   │   ├── task/         # New, details, edit/[id]
 │   │   └── note/         # New, details, edit/[id]
 │   ├── components/      # Native forms, cards, date/time controls
