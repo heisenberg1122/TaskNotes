@@ -178,17 +178,18 @@ export default function Tasks() {
   const [showFilters, setShowFilters] = useState(false);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [undo, setUndo] = useState<{ id: string; prev: Status; title: string } | null>(null);
-  const { created } = useLocalSearchParams<{ created?: string }>();
+  const { created, view: requestedView } = useLocalSearchParams<{ created?: string; view?: string }>();
 
   useEffect(() => {
-    if (!created) return;
+    if (!created && requestedView !== 'Completed') return;
     setSearch('');
-    setView('All');
+    setView(created ? 'All' : 'Completed');
+    setSort(created ? 'Due date' : 'Recent');
     setStatus('Any status');
     setPriority('Any priority');
     setShowFilters(false);
-    router.setParams({ created: undefined });
-  }, [created]);
+    router.setParams({ created: undefined, view: undefined });
+  }, [created, requestedView]);
 
   const activeFilters =
     (status !== 'Any status' ? 1 : 0) +
@@ -356,7 +357,15 @@ export default function Tasks() {
         accent="blue"
         values={['All', 'Today', 'Upcoming', 'Overdue', 'Completed'] as const}
         value={view}
-        onChange={setView}
+        onChange={(next) => {
+          setView(next);
+          setStatus('Any status');
+          if (next === 'Completed') {
+            setSearch('');
+            setPriority('Any priority');
+            setSort('Recent');
+          }
+        }}
       />
 
       {showFilters && (

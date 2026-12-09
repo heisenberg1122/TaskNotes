@@ -5,6 +5,7 @@ import * as SecureStore from 'expo-secure-store';
 import * as Crypto from 'expo-crypto';
 import { MockAuth } from '../services/auth-core';
 import { LocalData } from '../services/local-data';
+import { StyleSheet } from 'react-native';
 
 const routes = {
   create: require('../app/create').default,
@@ -36,6 +37,30 @@ beforeEach(async () => {
   (SecureStore as unknown as { __reset: () => void }).__reset();
 });
 afterEach(() => { jest.useRealTimers(); });
+
+test('completion toast stays above navigation and completed tasks remain accessible from Home and Tasks', async () => {
+  const auth = new MockAuth(SecureStore, Crypto.randomUUID,
+    (s) => Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, s), true);
+  await auth.register('Alex Rivera', 'alex@example.test', 'Password1');
+  await auth.verify('alex@example.test', '123456');
+  const session = await auth.login('alex@example.test', 'Password1');
+  const data = new LocalData(AsyncStorage, () => session.user.userId, Crypto.randomUUID);
+  await data.saveTask({ title: 'Review notes', description: '', status: 'PENDING', priority: 'MEDIUM' });
+  await data.saveTask({ title: 'Finish homework', description: '', status: 'COMPLETED', priority: 'MEDIUM' });
+  await renderRouter(routes, { initialUrl: '/tasks' });
+  await fireEvent.changeText(await screen.findByLabelText('Search tasks'), 'unrelated');
+  await fireEvent.press(screen.getByRole('button', { name: 'Completed' }));
+  await screen.findByRole('button', { name: 'Open task Finish homework' });
+  await testRouter.navigate('/');
+  await fireEvent.press(await screen.findByRole('checkbox', { name: 'Complete Review notes' }));
+  const toast = await screen.findByTestId('task-undo-toast');
+  expect(StyleSheet.flatten(toast.props.style).bottom).toBe(12);
+  await fireEvent.press(screen.getByRole('button', { name: 'View completed tasks' }));
+  await screen.findByRole('button', { name: 'Open task Review notes' });
+  expect(screen.getByRole('button', { name: 'Completed' }).props.accessibilityState.selected).toBe(true);
+  await fireEvent.press(screen.getByRole('button', { name: 'Open task Review notes' }));
+  await screen.findByRole('button', { name: 'Reopen task' });
+});
 test('a signed-out task deep link redirects to authentication', async () => {
   await renderRouter(routes, { initialUrl: '/task/00000000-0000-4000-8000-000000000001' });
   expect(await screen.findByText('Welcome back.')).toBeTruthy();

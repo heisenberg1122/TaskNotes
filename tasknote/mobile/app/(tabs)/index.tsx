@@ -664,7 +664,10 @@ export default function Home() {
             <>
               {/* Contextual Daily Focus / Soft Sage Progress (Never shows sad 0% dashboard card!) */}
               {d.total > 0 ? (
-                <View
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="View completed tasks"
+                  onPress={() => router.push({ pathname: '/(tabs)/tasks', params: { view: 'Completed' } })}
                   style={[
                     {
                       backgroundColor: c.sageSoft,
@@ -736,7 +739,11 @@ export default function Home() {
                       }}
                     />
                   </View>
-                </View>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <Txt size={12} weight="600" color={c.sageText}>View completed tasks</Txt>
+                    <AppIcon name="chevronRight" size={14} color={c.sageText} />
+                  </View>
+                </Pressable>
               ) : (
                 /* Curated, compact Soft Sage focus invitation for an empty account */
                 <View

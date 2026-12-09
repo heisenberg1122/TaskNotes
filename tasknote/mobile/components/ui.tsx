@@ -751,11 +751,6 @@ export function UndoToast({
   onDismiss: () => void;
 }) {
   const { colors: c, isDark } = useApp();
-  const insets = useSafeAreaInsets();
-  const bottomOffset =
-    Platform.OS === 'ios'
-      ? Math.max(insets.bottom, 34) + 76
-      : Math.max(insets.bottom, 12) + 16;
 
   useEffect(() => {
     const timer = setTimeout(onDismiss, 5000);
@@ -764,12 +759,13 @@ export function UndoToast({
 
   return (
     <View
+      testID="task-undo-toast"
       style={[
         {
           position: 'absolute',
           left: 20,
           right: 20,
-          bottom: bottomOffset,
+          bottom: 12,
           backgroundColor: isDark ? c.elevated : '#222B45',
           borderRadius: radius.md,
           borderCurve: 'continuous',
