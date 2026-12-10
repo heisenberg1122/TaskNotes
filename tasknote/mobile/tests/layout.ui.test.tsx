@@ -1,9 +1,11 @@
-import { beforeEach, expect, test } from '@jest/globals';
+import { beforeEach, expect, test, jest } from '@jest/globals';
 import { renderRouter, screen, fireEvent, waitFor } from 'expo-router/testing-library';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import * as Crypto from 'expo-crypto';
-import { StyleSheet } from 'react-native';
+import { Dimensions, StyleSheet } from 'react-native';
+import * as appHooks from '../hooks/use-app';
+import { dark, light } from '../theme/tokens';
 import { MockAuth } from '../services/auth-core';
 import { localDate } from '../services/dates';
 
@@ -82,6 +84,60 @@ beforeEach(async () => {
   (SecureStore as unknown as { __reset: () => void }).__reset();
 });
 
+test.each([
+  { name: 'small phone', width: 320, height: 640, fontScale: 1, darkMode: false },
+  { name: 'landscape', width: 844, height: 390, fontScale: 1, darkMode: false },
+  { name: 'large text in dark mode', width: 375, height: 812, fontScale: 2, darkMode: true },
+])(
+  'authentication forms stay scrollable and accessible on $name',
+  async ({ width, height, fontScale, darkMode }) => {
+    const originalWindow = Dimensions.get('window');
+    const originalScreen = Dimensions.get('screen');
+    const originalUseApp = appHooks.useApp;
+    const colors = darkMode ? dark : light;
+    const app = jest.spyOn(appHooks, 'useApp').mockImplementation(() => ({
+      ...originalUseApp(),
+      colors,
+      isDark: darkMode,
+      reducedMotion: true,
+    }));
+    Dimensions.set({
+      window: { width, height, scale: 1, fontScale },
+      screen: { width, height, scale: 1, fontScale },
+    });
+    try {
+      for (const page of [
+        { path: '/login', title: 'Welcome back.', action: 'Sign in' },
+        { path: '/register', title: 'Create your account.', action: 'Create account' },
+        { path: '/verify', title: 'Check your inbox', action: 'Verify email' },
+      ]) {
+        await renderRouter(routes, { initialUrl: page.path });
+        await screen.findByRole('header', { name: page.title });
+        const scroll = screen.getByTestId('auth-scroll');
+        expect(scroll.props.keyboardShouldPersistTaps).toBe('handled');
+        expect(scroll.props.scrollEnabled).not.toBe(false);
+        const card = StyleSheet.flatten(screen.getByTestId('auth-card').props.style);
+        expect(card.backgroundColor).toBe(colors.bg);
+        expect(card.height).toBeUndefined();
+        expect(card.overflow).not.toBe('hidden');
+        expect(StyleSheet.flatten(screen.getByLabelText('Email address').props.style).color).toBe(
+          colors.text,
+        );
+        expect(
+          StyleSheet.flatten(screen.getByRole('button', { name: page.action }).props.style)
+            .minHeight,
+        ).toBeGreaterThanOrEqual(48);
+        if (process.env.TASKNOTE_PREVIEW === '1' && width === 320) {
+          savePreview(`../../.preview/auth-${page.path.slice(1)}-tree.json`);
+        }
+      }
+    } finally {
+      app.mockRestore();
+      Dimensions.set({ window: originalWindow, screen: originalScreen });
+    }
+  },
+);
+
 test('calendar keeps seven aligned columns and allows selecting Sunday across months', async () => {
   const auth = new MockAuth(
     SecureStore,
@@ -110,9 +166,15 @@ test('calendar keeps seven aligned columns and allows selecting Sunday across mo
     const date = localDate(sunday);
     await fireEvent.press(screen.getByRole('button', { name: date }));
     expect(screen.getByRole('button', { name: date }).props.accessibilityState.selected).toBe(true);
-    expect(screen.getByText(sunday.toLocaleDateString(undefined, {
-      weekday: 'short', month: 'long', day: 'numeric',
-    }))).toBeTruthy();
+    expect(
+      screen.getByText(
+        sunday.toLocaleDateString(undefined, {
+          weekday: 'short',
+          month: 'long',
+          day: 'numeric',
+        }),
+      ),
+    ).toBeTruthy();
   }
 });
 

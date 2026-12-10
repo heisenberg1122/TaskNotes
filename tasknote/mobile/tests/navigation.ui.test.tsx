@@ -121,6 +121,12 @@ test('rendered registration, verification, login and task creation/status flow',
 test('rendered login validates missing fields', async () => {
   await renderRouter(routes, { initialUrl: '/login' });
   await screen.findByText('Welcome back.');
+  expect(screen.queryByRole('button', { name: 'Verify email' })).toBeNull();
+  expect(screen.getByLabelText('Password').props.secureTextEntry).toBe(true);
+  await fireEvent.press(screen.getByRole('button', { name: 'Show password' }));
+  expect(screen.getByLabelText('Password').props.secureTextEntry).toBe(false);
+  await fireEvent.press(screen.getByRole('button', { name: 'Hide password' }));
+  expect(screen.getByLabelText('Password').props.secureTextEntry).toBe(true);
   await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
   expect(await screen.findByText('Enter your password.')).toBeTruthy();
   expect(screen.getByText('Enter a valid email.')).toBeTruthy();

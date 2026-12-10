@@ -5,13 +5,15 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { router, useLocalSearchParams } from 'expo-router';
 import { z } from 'zod';
 import { AppIcon } from './app-icon';
-import { Screen, Heading, Txt, Field, Button, ErrorBox, Card } from './ui';
+import { Txt, ErrorBox, Card } from './ui';
+import { AuthScreen, AuthField as Field, AuthButton as Button } from './auth-screen';
 import { loginSchema, registerSchema } from '../services/validation';
 import { useApp } from '../hooks/use-app';
-import { radius } from '../theme/tokens';
+import { radius, spacing, useLayout } from '../theme/tokens';
 
 export function AuthForm({ register = false }: { register?: boolean }) {
-  const { auth, login, config, colors: c, isDark } = useApp();
+  const { auth, login, config, colors: c } = useApp();
+  const layout = useLayout();
   const [error, setError] = useState('');
   const [visible, setVisible] = useState(false);
   const params = useLocalSearchParams<{ email?: string; notice?: string }>();
@@ -20,6 +22,7 @@ export function AuthForm({ register = false }: { register?: boolean }) {
     control,
     handleSubmit,
     getValues,
+    setFocus,
     formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(schema),
@@ -41,46 +44,15 @@ export function AuthForm({ register = false }: { register?: boolean }) {
   });
 
   return (
-    <Screen>
-      <View style={{ paddingTop: 18, gap: 14 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <View
-            style={{
-              width: 44,
-              height: 44,
-              borderRadius: 14,
-              backgroundColor: c.primary,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <AppIcon
-              name="check"
-              size={22}
-              color={c.onPrimary}
-              weight="bold"
-            />
-          </View>
-          <View>
-            <Txt size={18} weight="700" style={{ letterSpacing: -0.3 }}>
-              TaskNote
-            </Txt>
-            <Txt size={12} muted>
-              Personal planner &amp; notes
-            </Txt>
-          </View>
-        </View>
-
-        <Heading
-          title={register ? 'Make room for what matters.' : 'Welcome back.'}
-          subtitle={
-            register
-              ? 'Your tasks, thoughts, and plans. All in one place.'
-              : 'Make room for what matters. Sign in to continue.'
-          }
-        />
-      </View>
-
+    <AuthScreen
+      hero={register ? 'A fresh start,\nall in one place.' : 'Your day,\na little clearer.'}
+      subtitle={
+        register
+          ? 'A little space for your plans, thoughts, and everything ahead.'
+          : 'Bring your tasks and thoughts together. One small step at a time.'
+      }
+      title={register ? 'Create your account.' : 'Welcome back.'}
+    >
       {config?.mode === 'mock' && (
         <Card style={{ backgroundColor: c.soft, borderColor: c.border, padding: 14 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -103,7 +75,7 @@ export function AuthForm({ register = false }: { register?: boolean }) {
         </View>
       )}
 
-      <Card style={{ gap: 14 }}>
+      <View style={{ gap: spacing.lg }}>
         {register && (
           <Controller
             control={control}
@@ -111,9 +83,12 @@ export function AuthForm({ register = false }: { register?: boolean }) {
             render={({ field }) => (
               <Field
                 label="Your name"
-                icon="profile"
+                ref={field.ref}
                 placeholder="Alex Rivera"
                 autoComplete="name"
+                editable={!isSubmitting}
+                returnKeyType="next"
+                onSubmitEditing={() => setFocus('email')}
                 value={field.value}
                 onChangeText={field.onChange}
                 onBlur={field.onBlur}
@@ -129,11 +104,14 @@ export function AuthForm({ register = false }: { register?: boolean }) {
           render={({ field }) => (
             <Field
               label="Email address"
-              icon="mail"
+              ref={field.ref}
               placeholder="you@example.com"
               autoCapitalize="none"
               keyboardType="email-address"
               autoComplete="email"
+              editable={!isSubmitting}
+              returnKeyType="next"
+              onSubmitEditing={() => setFocus('password')}
               value={field.value}
               onChangeText={field.onChange}
               onBlur={field.onBlur}
@@ -148,32 +126,59 @@ export function AuthForm({ register = false }: { register?: boolean }) {
           render={({ field }) => (
             <Field
               label="Password"
-              icon="lock"
+              ref={field.ref}
               placeholder={register ? 'At least 8 characters' : 'Enter your password'}
               secureTextEntry={!visible}
               autoCapitalize="none"
               autoComplete={register ? 'new-password' : 'current-password'}
+              editable={!isSubmitting}
+              returnKeyType="done"
+              onSubmitEditing={() => {
+                void submit();
+              }}
               value={field.value}
               onChangeText={field.onChange}
               onBlur={field.onBlur}
               error={errors.password?.message}
+              labelAction={
+                !register && (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Forgot password?"
+                    disabled={isSubmitting}
+                    onPress={() =>
+                      router.push({
+                        pathname: '/(auth)/forgot-password',
+                        params: { email: getValues('email') },
+                      })
+                    }
+                    style={({ pressed }) => ({
+                      minHeight: layout.minTouchTarget,
+                      justifyContent: 'center',
+                      opacity: isSubmitting ? 0.52 : pressed ? 0.7 : 1,
+                    })}
+                  >
+                    <Txt color={c.primary} size={12} weight="600">
+                      Forgot password?
+                    </Txt>
+                  </Pressable>
+                )
+              }
               right={
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={visible ? 'Hide password' : 'Show password'}
+                  accessibilityState={{ checked: visible, disabled: isSubmitting }}
+                  disabled={isSubmitting}
                   onPress={() => setVisible((v) => !v)}
                   style={{
-                    minWidth: 40,
-                    minHeight: 40,
+                    minWidth: layout.minTouchTarget,
+                    minHeight: layout.minTouchTarget,
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}
                 >
-                  <AppIcon
-                    name={visible ? 'eyeOff' : 'eye'}
-                    size={19}
-                    color={c.muted}
-                  />
+                  <AppIcon name={visible ? 'eyeOff' : 'eye'} size={19} color={c.muted} />
                 </Pressable>
               }
             />
@@ -193,44 +198,12 @@ export function AuthForm({ register = false }: { register?: boolean }) {
           busy={isSubmitting}
           onPress={submit}
         />
-
-        {!register && (
-          <View
-            style={{
-              flexDirection: 'row',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginTop: 2,
-            }}
-          >
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Forgot password?"
-              disabled={isSubmitting}
-              onPress={() => router.push({ pathname: '/(auth)/forgot-password', params: { email: getValues('email') } })}
-              style={{ minHeight: 44, justifyContent: 'center' }}
-            >
-              <Txt color={c.primary} size={13} weight="600">
-                Forgot password?
-              </Txt>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Verify email"
-              disabled={isSubmitting}
-              onPress={() => router.push({ pathname: '/(auth)/verify', params: { email: getValues('email') } })}
-              style={{ minHeight: 44, justifyContent: 'center' }}
-            >
-              <Txt muted size={13} weight="500">
-                Verify email
-              </Txt>
-            </Pressable>
-          </View>
-        )}
-      </Card>
+      </View>
 
       <Pressable
         accessibilityRole="button"
+        accessibilityLabel={register ? 'Sign in' : 'Create an account'}
+        disabled={isSubmitting}
         onPress={() => router.replace(register ? '/(auth)/login' : '/(auth)/register')}
         style={({ pressed }) => ({
           minHeight: 48,
@@ -247,6 +220,6 @@ export function AuthForm({ register = false }: { register?: boolean }) {
           </Txt>
         </Txt>
       </Pressable>
-    </Screen>
+    </AuthScreen>
   );
 }

@@ -1,4 +1,10 @@
-import { Platform, StyleSheet, useWindowDimensions, type ViewStyle } from 'react-native';
+import {
+  Platform,
+  StyleSheet,
+  useWindowDimensions,
+  type TextStyle,
+  type ViewStyle,
+} from 'react-native';
 import type { Note, Priority } from '../types';
 
 export const light = {
@@ -13,6 +19,10 @@ export const light = {
   muted: '#687184', // WCAG AA verified: 4.90:1 on #FFFFFF, 4.53:1 on #F5F6F8
   border: '#E9ECF2',
   soft: '#F5F6F8',
+  authHeader: '#243247',
+  authHeaderText: '#FFFFFF',
+  authHeaderMuted: '#D0D8E3',
+  authHeaderIcon: '#34465D',
 
   // Purposeful ~20% Editorial Accents (WCAG AA/AAA foregrounds)
   sage: '#B9DCC5',
@@ -50,6 +60,10 @@ export const dark: typeof light = {
   muted: '#9BA4B5',
   border: '#2A303E',
   soft: '#1F2533',
+  authHeader: '#1B2638',
+  authHeaderText: '#F3F5F8',
+  authHeaderMuted: '#BDC9DA',
+  authHeaderIcon: '#30435C',
 
   sage: '#1E3529',
   sageSoft: '#17271F',
@@ -221,6 +235,26 @@ export const typography = {
     letterSpacing: 0.9,
   },
 };
+
+export const authStyle = {
+  maxWidth: 560,
+  horizontalPadding: 26,
+  cardRadius: 34,
+  fieldHeight: 52,
+  buttonHeight: 54,
+  buttonRadius: 16,
+  logoSize: 36,
+  logoRadius: 12,
+  hero: { fontFamily: fonts.semibold, fontSize: 36, lineHeight: 41, letterSpacing: -1.7 },
+  heroCompact: { fontFamily: fonts.semibold, fontSize: 32, lineHeight: 37, letterSpacing: -1.3 },
+  title: { fontFamily: fonts.semibold, fontSize: 22, lineHeight: 29, letterSpacing: -0.65 },
+  code: {
+    fontFamily: fonts.medium,
+    fontSize: 27,
+    letterSpacing: 10,
+    fontVariant: ['tabular-nums'] as TextStyle['fontVariant'],
+  },
+} as const;
 
 export const navigationStyle = {
   height: 80,
