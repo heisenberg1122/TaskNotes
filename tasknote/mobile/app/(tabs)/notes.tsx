@@ -13,7 +13,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { router, useLocalSearchParams } from 'expo-router';
 import { useApp } from '../../hooks/use-app';
 import { useRecords } from '../../hooks/use-data';
-import { hapticImpact, hapticSelection } from '../../services/haptics';
+import { hapticSelection } from '../../services/haptics';
 import { elevationStyle, notePalette, radius, typography, useLayout } from '../../theme/tokens';
 import type { Note } from '../../types';
 import { AppIcon } from '../../components/app-icon';
@@ -207,7 +207,7 @@ export default function Notes() {
             />
           }
         >
-          {/* Editorial Header + Single Coherent Create Action */}
+          {/* Notes header and view control */}
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <View style={{ gap: 2 }}>
               <Txt color={c.muted} style={typography.eyebrow}>
@@ -239,28 +239,6 @@ export default function Notes() {
                 <AppIcon name={grid ? 'list' : 'grid'} size={18} color={c.ink} />
               </Pressable>
 
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="New note"
-                onPress={() => {
-                  hapticImpact();
-                  router.push('/note/new');
-                }}
-                style={({ pressed }) => [
-                  {
-                    width: layout.minTouchTarget,
-                    height: layout.minTouchTarget,
-                    borderRadius: layout.minTouchTarget / 2,
-                    backgroundColor: c.primary,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    opacity: pressed ? 0.84 : 1,
-                  },
-                  elevationStyle(2, isDark),
-                ]}
-              >
-                <AppIcon name="add" size={20} color={c.onPrimary} weight="semibold" />
-              </Pressable>
             </View>
           </View>
 

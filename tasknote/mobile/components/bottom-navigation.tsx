@@ -21,16 +21,22 @@ export function BottomNavigation({ state, emitter, navigateToTab }: Props) {
   const insets = useSafeAreaInsets();
   const layout = useLayout();
   const current = state.routes[state.index]?.name;
+  const createAction =
+    current === 'tasks'
+      ? { path: '/task/new' as const, label: 'New task', hint: 'Open the new task form.' }
+      : current === 'notes'
+        ? { path: '/note/new' as const, label: 'New note', hint: 'Open the new note form.' }
+        : { path: '/create' as const, label: 'Create task or note', hint: 'Choose to add a task or a note.' };
   const add = (
     <View key="add" style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Create task or note"
-        accessibilityHint="Choose to add a task or a note."
+        accessibilityLabel={createAction.label}
+        accessibilityHint={createAction.hint}
         onPress={() => {
           Keyboard.dismiss();
           hapticImpact();
-          router.push('/create');
+          router.push(createAction.path);
         }}
         style={({ pressed }) => ({
           width: navigationStyle.addSize,

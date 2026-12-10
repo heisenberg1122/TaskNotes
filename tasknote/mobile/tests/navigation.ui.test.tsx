@@ -66,6 +66,32 @@ test('a signed-out task deep link redirects to authentication', async () => {
   expect(await screen.findByText('Welcome back.')).toBeTruthy();
   expect(screen.queryByText('Task unavailable')).toBeNull();
 });
+test.each([
+  { tab: 'Tasks', label: 'New task', field: 'Task title', save: 'Create task', record: 'task' },
+  { tab: 'Notes', label: 'New note', field: 'Note title', save: 'Save note', record: 'note' },
+])('bottom add on $tab opens its form directly and returns after cancel or save', async ({ tab, label, field, save, record }) => {
+  const auth = new MockAuth(SecureStore, Crypto.randomUUID,
+    (s) => Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, s), true);
+  await auth.register('Alex Rivera', 'alex@example.test', 'Password1');
+  await auth.verify('alex@example.test', '123456');
+  await auth.login('alex@example.test', 'Password1');
+  await renderRouter(routes, { initialUrl: '/' });
+  await fireEvent.press(await screen.findByRole('tab', { name: tab }));
+  // Only the bottom bar exposes this action; the header has no duplicate add button.
+  expect(screen.getAllByRole('button', { name: label })).toHaveLength(1);
+  expect(screen.queryByRole('button', { name: 'Create task or note' })).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: label }));
+  await screen.findByLabelText(field);
+  expect(screen.queryByText('Make something happen')).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Go back' }));
+  expect(screen.getByRole('tab', { name: tab }).props.accessibilityState.selected).toBe(true);
+  await fireEvent.press(screen.getByRole('button', { name: label }));
+  await fireEvent.changeText(await screen.findByLabelText(field), 'Created from bottom bar');
+  await fireEvent.press(screen.getByRole('button', { name: save }));
+  await screen.findByRole('button', { name: `Open ${record} Created from bottom bar` });
+  expect(screen.getByRole('tab', { name: tab }).props.accessibilityState.selected).toBe(true);
+});
+
 test('rendered registration, verification, login and task creation/status flow', async () => {
   await renderRouter(routes, { initialUrl: '/register' });
   await fireEvent.changeText(screen.getByLabelText('Your name'), 'Alice Example');
@@ -202,8 +228,7 @@ test('failed task save preserves the draft; retry returns to an unfiltered list 
   await renderRouter(routes, { initialUrl: '/tasks' });
   await fireEvent.press(await screen.findByRole('button', { name: 'Completed' }));
   await fireEvent.changeText(screen.getByLabelText('Search tasks'), 'unrelated');
-  await fireEvent.press(screen.getByRole('button', { name: 'Create task or note' }));
-  await fireEvent.press(await screen.findByRole('button', { name: 'Add task' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'New task' }));
   await fireEvent.changeText(await screen.findByLabelText('Task title'), 'Prepare presentation');
   const save = jest.spyOn(LocalData.prototype, 'saveTask').mockRejectedValueOnce(new Error('Could not save. Try again.'));
   try {

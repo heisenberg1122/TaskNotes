@@ -4,11 +4,10 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useApp } from '../../hooks/use-app';
 import { useRecords, useActions } from '../../hooks/use-data';
 import { formatDueDate, localDate, taskView, type TaskView } from '../../services/dates';
-import { hapticImpact, hapticSelection, hapticSuccess } from '../../services/haptics';
+import { hapticSelection, hapticSuccess } from '../../services/haptics';
 import { elevationStyle, radius, typography, useLayout } from '../../theme/tokens';
 import type { Status, Task } from '../../types';
 import { AppIcon } from '../../components/app-icon';
-import { QuickAddSheet } from '../../components/quick-add-sheet';
 import {
   Screen,
   Heading,
@@ -176,7 +175,6 @@ export default function Tasks() {
   const [priority, setPriority] = useState('Any priority');
   const [sort, setSort] = useState('Due date');
   const [showFilters, setShowFilters] = useState(false);
-  const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [undo, setUndo] = useState<{ id: string; prev: Status; title: string } | null>(null);
   const { created, view: requestedView } = useLocalSearchParams<{ created?: string; view?: string }>();
 
@@ -319,28 +317,6 @@ export default function Tasks() {
               )}
             </Pressable>
 
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="New task"
-              onPress={() => {
-                hapticImpact();
-                setQuickAddOpen(true);
-              }}
-              style={({ pressed }) => [
-                {
-                  width: layout.minTouchTarget,
-                  height: layout.minTouchTarget,
-                  borderRadius: layout.minTouchTarget / 2,
-                  backgroundColor: c.primary,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  opacity: pressed ? 0.84 : 1,
-                },
-                elevationStyle(2, isDark),
-              ]}
-            >
-              <AppIcon name="add" size={20} color={c.onPrimary} weight="semibold" />
-            </Pressable>
           </View>
         }
       />
@@ -492,11 +468,6 @@ export default function Tasks() {
         </View>
       )}
 
-      <QuickAddSheet
-        visible={quickAddOpen}
-        defaultDueDate={view === 'Today' ? today : undefined}
-        onClose={() => setQuickAddOpen(false)}
-      />
     </Screen>
   );
 }
