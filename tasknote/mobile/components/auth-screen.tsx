@@ -38,16 +38,29 @@ export function AuthScreen({
   const compactHero = layout.compact || layout.height < 650 || layout.largeText;
   return (
     <SafeAreaView
-      style={{ flex: 1, backgroundColor: c.authHeader }}
+      testID="auth-screen"
+      style={{ flex: 1, backgroundColor: c.bg }}
       edges={['top', 'left', 'right']}
     >
       <StatusBar style="light" />
+      <View
+        pointerEvents="none"
+        style={{
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          right: 0,
+          height: insets.top,
+          backgroundColor: c.authHeader,
+        }}
+      />
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <ScrollView
           testID="auth-scroll"
+          style={{ backgroundColor: c.bg }}
           contentInsetAdjustmentBehavior="automatic"
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
@@ -59,9 +72,22 @@ export function AuthScreen({
             alignSelf: 'center',
           }}
         >
+          {/* Cover the top bounce area without exposing navy at the bottom. */}
+          <View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              top: -layout.height,
+              left: 0,
+              right: 0,
+              height: layout.height,
+              backgroundColor: c.authHeader,
+            }}
+          />
           <View
             testID="auth-hero"
             style={{
+              backgroundColor: c.authHeader,
               paddingHorizontal: gutter,
               paddingVertical: compactHero ? spacing.xl : spacing.xxl,
               gap: spacing.xxl,
@@ -101,32 +127,37 @@ export function AuthScreen({
               </Txt>
             </View>
           </View>
-          <View
-            testID="auth-card"
-            style={{
-              flexGrow: 1,
-              backgroundColor: c.bg,
-              borderTopLeftRadius: authStyle.cardRadius,
-              borderTopRightRadius: authStyle.cardRadius,
-              borderCurve: 'continuous',
-              borderWidth: 0,
-              paddingHorizontal: gutter,
-              paddingTop: spacing.xxl,
-              paddingBottom: Math.max(insets.bottom, spacing.xl) + spacing.md,
-              gap: spacing.lg,
-            }}
-          >
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-              {icon && (
-                <View accessible={false} importantForAccessibility="no-hide-descendants">
-                  <AppIcon name={icon} size={22} color={c.ink} />
-                </View>
-              )}
-              <Text accessibilityRole="header" style={[authStyle.title, { flex: 1, color: c.ink }]}>
-                {title}
-              </Text>
+          <View style={{ flexGrow: 1, backgroundColor: c.authHeader }}>
+            <View
+              testID="auth-card"
+              style={{
+                flexGrow: 1,
+                backgroundColor: c.bg,
+                borderTopLeftRadius: authStyle.cardRadius,
+                borderTopRightRadius: authStyle.cardRadius,
+                borderCurve: 'continuous',
+                borderWidth: 0,
+                paddingHorizontal: gutter,
+                paddingTop: spacing.xxl,
+                paddingBottom: Math.max(insets.bottom, spacing.xl) + spacing.md,
+                gap: spacing.lg,
+              }}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+                {icon && (
+                  <View accessible={false} importantForAccessibility="no-hide-descendants">
+                    <AppIcon name={icon} size={22} color={c.ink} />
+                  </View>
+                )}
+                <Text
+                  accessibilityRole="header"
+                  style={[authStyle.title, { flex: 1, color: c.ink }]}
+                >
+                  {title}
+                </Text>
+              </View>
+              {children}
             </View>
-            {children}
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

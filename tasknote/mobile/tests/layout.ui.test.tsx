@@ -118,6 +118,13 @@ test.each([
         expect(scroll.props.scrollEnabled).not.toBe(false);
         const card = StyleSheet.flatten(screen.getByTestId('auth-card').props.style);
         expect(card.backgroundColor).toBe(colors.bg);
+        expect(
+          StyleSheet.flatten(screen.getByTestId('auth-screen').props.style).backgroundColor,
+        ).toBe(colors.bg);
+        expect(StyleSheet.flatten(scroll.props.style).backgroundColor).toBe(colors.bg);
+        expect(
+          StyleSheet.flatten(screen.getByTestId('auth-hero').props.style).backgroundColor,
+        ).toBe(colors.authHeader);
         expect(card.height).toBeUndefined();
         expect(card.overflow).not.toBe('hidden');
         expect(StyleSheet.flatten(screen.getByLabelText('Email address').props.style).color).toBe(
