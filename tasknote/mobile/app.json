@@ -2,13 +2,31 @@
   "expo": {
     "name": "TaskNote",
     "slug": "tasknote",
+    "owner": "mamarenee",
     "scheme": "tasknote",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
-    "platforms": ["android", "ios"],
-    "android": { "package": "com.tasknote.mobile", "permissions": ["POST_NOTIFICATIONS"] },
-    "ios": { "bundleIdentifier": "com.tasknote.mobile", "supportsTablet": false },
+    "icon": "./assets/icon.png",
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "android": {
+      "package": "com.tasknote.mobile",
+      "versionCode": 3,
+      "permissions": [
+        "POST_NOTIFICATIONS"
+      ],
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#FFFFFF"
+      }
+    },
+    "ios": {
+      "bundleIdentifier": "com.tasknote.mobile",
+      "supportsTablet": false
+    },
     "plugins": [
       "expo-router",
       "expo-secure-store",
@@ -16,7 +34,32 @@
       "expo-status-bar",
       "expo-font",
       "expo-asset",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#FFFFFF"
+        }
+      ],
       "@react-native-community/datetimepicker"
-    ]
+    ],
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "f2b1eb90-9185-4d0f-9ec2-2d85fe0cdbf4"
+      }
+    },
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/f2b1eb90-9185-4d0f-9ec2-2d85fe0cdbf4"
+    }
   }
 }
