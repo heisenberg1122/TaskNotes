@@ -7,6 +7,25 @@ import {
   type NotificationAdapter,
 } from '../services/reminder-core';
 import type { Task, Note } from '../types';
+import { reminderDate, reminderAfterDueChange } from '../services/dates';
+
+test('reminder defaults allow today and use the due day without timezone date shifts', () => {
+  const now = new Date(2026, 11, 10, 8, 41, 20);
+  const today = reminderDate(undefined, '2026-12-10', now);
+  assert.equal(localDate(today), '2026-12-10');
+  assert.ok(today.getTime() > now.getTime());
+  assert.equal(today.getSeconds(), 0);
+  const future = reminderDate(undefined, '2027-01-02', now);
+  assert.equal(localDate(future), '2027-01-02');
+  assert.equal(future.getHours(), 9);
+  const original = new Date(2026, 11, 10, 18, 37).toISOString();
+  const shifted = new Date(reminderAfterDueChange(original, '2026-12-10', '2027-01-02')!);
+  assert.equal(localDate(shifted), '2027-01-02');
+  assert.equal(shifted.getHours(), 18);
+  assert.equal(shifted.getMinutes(), 37);
+  assert.equal(reminderAfterDueChange(original, '2026-12-11', '2027-01-02'), original);
+  assert.equal(reminderAfterDueChange(original, '2026-12-10', undefined), original);
+});
 const task = (id: string, extra: Partial<Task> = {}): Task => ({
   userId: 'alice',
   taskId: id,

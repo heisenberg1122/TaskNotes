@@ -5,7 +5,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { router } from 'expo-router';
 import { AppIcon, type AppIconName } from './app-icon';
 import { Screen, Heading, Field, Txt, Button, ErrorBox, Skeleton, Card } from './ui';
-import { DateField } from './date-field';
+import { TaskScheduleFields } from './task-schedule-fields';
+import { reminderAfterDueChange } from '../services/dates';
 import { useRecords, useActions } from '../hooks/use-data';
 import { useApp } from '../hooks/use-app';
 import { taskSchema } from '../services/validation';
@@ -94,14 +95,7 @@ function TaskEditor({ task, from, notes, draft }: { task?: Task; from?: Note; no
   function changeDue(value?: string) {
     const old = watch('dueDate');
     const reminder = watch('reminderAt');
-    if (old && value && reminder) {
-      const days = Math.round(
-        (Date.parse(value + 'T12:00:00Z') - Date.parse(old + 'T12:00:00Z')) / 86400000,
-      );
-      const shifted = new Date(reminder);
-      shifted.setDate(shifted.getDate() + days);
-      setValue('reminderAt', shifted.toISOString());
-    }
+    setValue('reminderAt', reminderAfterDueChange(reminder, old, value), { shouldValidate: true });
     setValue('dueDate', value, { shouldValidate: true });
   }
 
@@ -308,17 +302,9 @@ function TaskEditor({ task, from, notes, draft }: { task?: Task; from?: Note; no
       </Card>
 
       <Card style={{ gap: 12 }}>
-        <DateField label="Due date (optional)" value={watch('dueDate')} onChange={changeDue} />
-        <DateField
-          label="Reminder (optional)"
-          value={watch('reminderAt')}
-          onChange={(v) => setValue('reminderAt', v, { shouldValidate: true })}
-          time
-        />
-        <Txt muted size={12}>
-          Updating the due date shifts an existing reminder by the same number of days. Reminders
-          stay local to this device.
-        </Txt>
+        <TaskScheduleFields dueDate={watch('dueDate')} reminderAt={watch('reminderAt')}
+          onDueChange={changeDue}
+          onReminderChange={(v) => setValue('reminderAt', v, { shouldValidate: true })} />
       </Card>
 
       <Card style={{ gap: 10 }}>

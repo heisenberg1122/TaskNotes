@@ -43,6 +43,11 @@ jest.mock('expo-notifications', () => ({
 jest.mock('@expo/vector-icons', () => ({ Ionicons: 'Icon', MaterialIcons: 'Icon' }));
 jest.mock('@expo/vector-icons/MaterialIcons', () => 'Icon');
 jest.mock('expo-symbols', () => ({ SymbolView: 'SymbolView' }));
+jest.mock('@expo/ui/community/datetime-picker', () => {
+  const React = require('react');
+  const { View } = require('react-native');
+  return { __esModule: true, default: (props) => React.createElement(View, props) };
+});
 jest.mock('expo-haptics', () => ({
   impactAsync: jest.fn(async () => {}),
   notificationAsync: jest.fn(async () => {}),

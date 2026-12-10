@@ -2,6 +2,21 @@ import type { Task, Note } from '../types';
 export function localDate(d = new Date()) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
+// Seed reminders on the due day without forcing the user through a second calendar.
+export function reminderDate(value?: string, dueDate?: string, now = new Date()) {
+  if (value) return new Date(value);
+  const next = new Date(Math.ceil((now.getTime() + 60000) / 60000) * 60000);
+  if (!dueDate || dueDate === localDate(now)) return next;
+  return new Date(dueDate + 'T09:00:00');
+}
+
+export function reminderAfterDueChange(reminder?: string, oldDue?: string, nextDue?: string) {
+  if (!reminder || !oldDue || !nextDue || localDate(new Date(reminder)) !== oldDue) return reminder;
+  const next = new Date(reminder);
+  const [year, month, day] = nextDue.split('-').map(Number);
+  next.setFullYear(year, month - 1, day);
+  return next.toISOString();
+}
 export function formatDueDate(isoDate: string, now = new Date()) {
   const today = localDate(now);
   if (isoDate === today) return 'Today';
