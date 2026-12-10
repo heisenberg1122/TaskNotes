@@ -205,7 +205,7 @@ export default function Profile() {
       />
 
       <Txt muted size={12} style={{ textAlign: 'center' }}>
-        TaskNote 1.0 · Make room for what matters.
+        TaskNote 1.1.0 · OTA Test Verified · Make room for what matters.
       </Txt>
     </Screen>
   );
