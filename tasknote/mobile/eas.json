@@ -1,0 +1,46 @@
+{
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "local"
+  },
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "environment": "development",
+      "channel": "development"
+    },
+    "preview": {
+      "distribution": "internal",
+      "environment": "preview",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "NODE_ENV": "production",
+        "EXPO_PUBLIC_APP_MODE": "cloud",
+        "EXPO_PUBLIC_API_URL": "https://x9ckg7yy75.execute-api.ap-southeast-2.amazonaws.com",
+        "EXPO_PUBLIC_AWS_REGION": "ap-southeast-2",
+        "EXPO_PUBLIC_COGNITO_USER_POOL_ID": "ap-southeast-2_S1ou6qre0",
+        "EXPO_PUBLIC_COGNITO_CLIENT_ID": "1ifqiab1hride5hcvtljqt4ofb"
+      },
+      "channel": "preview"
+    },
+    "production": {
+      "distribution": "internal",
+      "environment": "production",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "NODE_ENV": "production",
+        "EXPO_PUBLIC_APP_MODE": "cloud",
+        "EXPO_PUBLIC_API_URL": "https://x9ckg7yy75.execute-api.ap-southeast-2.amazonaws.com",
+        "EXPO_PUBLIC_AWS_REGION": "ap-southeast-2",
+        "EXPO_PUBLIC_COGNITO_USER_POOL_ID": "ap-southeast-2_S1ou6qre0",
+        "EXPO_PUBLIC_COGNITO_CLIENT_ID": "1ifqiab1hride5hcvtljqt4ofb"
+      },
+      "channel": "production"
+    }
+  }
+}

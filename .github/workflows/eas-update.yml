@@ -1,0 +1,233 @@
+name: TaskNote Verify & EAS OTA Update
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: EAS Update channel to publish to
+        required: true
+        default: production
+        type: choice
+        options:
+          - production
+          - preview
+      platform:
+        description: Target platform(s)
+        required: true
+        default: android
+        type: choice
+        options:
+          - android
+          - all
+      message:
+        description: Optional release message (defaults to git commit subject)
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tasknote-eas-ota-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # Public non-secret AWS client configuration for the deployed tasknote-dev stack (ap-southeast-2).
+  # Can be overridden in GitHub Repository Settings -> Variables -> Actions without editing this file.
+  EXPO_PUBLIC_APP_MODE: ${{ vars.EXPO_PUBLIC_APP_MODE || 'cloud' }}
+  EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL || 'https://x9ckg7yy75.execute-api.ap-southeast-2.amazonaws.com' }}
+  EXPO_PUBLIC_AWS_REGION: ${{ vars.EXPO_PUBLIC_AWS_REGION || 'ap-southeast-2' }}
+  EXPO_PUBLIC_COGNITO_USER_POOL_ID: ${{ vars.EXPO_PUBLIC_COGNITO_USER_POOL_ID || 'ap-southeast-2_S1ou6qre0' }}
+  EXPO_PUBLIC_COGNITO_CLIENT_ID: ${{ vars.EXPO_PUBLIC_COGNITO_CLIENT_ID || '1ifqiab1hride5hcvtljqt4ofb' }}
+
+jobs:
+  verify:
+    name: Verify Backend & Mobile
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            tasknote/backend/package-lock.json
+            tasknote/mobile/package-lock.json
+
+      - name: Install backend dependencies
+        working-directory: tasknote/backend
+        run: npm ci
+
+      - name: Run backend tests and build
+        working-directory: tasknote/backend
+        run: |
+          npm test
+          npm run build
+
+      - name: Install mobile dependencies
+        working-directory: tasknote/mobile
+        run: npm ci
+
+      - name: Run mobile typecheck, unit tests, and UI tests
+        working-directory: tasknote/mobile
+        env:
+          NODE_ENV: test
+          EXPO_PUBLIC_APP_MODE: ''
+          EXPO_PUBLIC_API_URL: ''
+          EXPO_PUBLIC_AWS_REGION: ''
+          EXPO_PUBLIC_COGNITO_USER_POOL_ID: ''
+          EXPO_PUBLIC_COGNITO_CLIENT_ID: ''
+        run: |
+          npm run typecheck
+          npm test
+          npm run test:ui
+
+      - name: Verify Expo SDK compatibility, native fingerprint, and cloud release config
+        working-directory: tasknote/mobile
+        run: |
+          npx expo install --check
+          npm run check:release
+          npm run check:ota
+          NODE_ENV=production npx expo-updates fingerprint:generate --platform android > /dev/null
+
+  publish-ota:
+    name: Publish Compatible EAS OTA Update
+    needs: verify
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify EXPO_TOKEN secret is configured
+        run: |
+          if [ -z "${{ secrets.EXPO_TOKEN }}" ]; then
+            echo "::error::Missing EXPO_TOKEN repository secret. Generate a Robot/Personal Access Token at https://expo.dev/settings/access-tokens and save it under GitHub Settings -> Secrets and variables -> Actions -> EXPO_TOKEN."
+            exit 1
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: tasknote/mobile/package-lock.json
+
+      - name: Setup EAS CLI
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Install mobile dependencies
+        working-directory: tasknote/mobile
+        run: npm ci
+
+      - name: Check fail-closed native OTA compatibility against finished APKs
+        id: compat
+        working-directory: tasknote/mobile
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          TARGET_CHANNEL: ${{ github.event_name == 'workflow_dispatch' && inputs.channel || 'production' }}
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "push" ]; then
+            BEFORE_SHA="${{ github.event.before }}"
+            if [ -n "$BEFORE_SHA" ] && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ]; then
+              CHANGED_FILES="$(git diff --name-only "$BEFORE_SHA" "${{ github.sha }}")"
+            else
+              CHANGED_FILES="$(git show --pretty="" --name-only "${{ github.sha }}")"
+            fi
+            export CHANGED_FILES
+          fi
+
+          # Fail loudly if EAS cannot be queried; never fall back to an empty list silently.
+          LATEST_BUILD_JSON="$(eas build:list --platform android --profile "$TARGET_CHANNEL" --status finished --limit 10 --json --non-interactive)"
+          export LATEST_BUILD_JSON
+
+          CURRENT_FINGERPRINT="$(NODE_ENV=production npx expo-updates fingerprint:generate --platform android)"
+          export CURRENT_FINGERPRINT
+
+          node scripts/check-ota-compatibility.mjs
+
+      - name: Publish OTA update to EAS
+        id: publish
+        if: steps.compat.outputs.should_publish == 'true'
+        working-directory: tasknote/mobile
+        env:
+          NODE_ENV: production
+          TARGET_CHANNEL: ${{ github.event_name == 'workflow_dispatch' && inputs.channel || 'production' }}
+          TARGET_PLATFORM: ${{ github.event_name == 'workflow_dispatch' && inputs.platform || 'android' }}
+          CUSTOM_MESSAGE: ${{ github.event_name == 'workflow_dispatch' && inputs.message || '' }}
+        run: |
+          set -euo pipefail
+          COMMIT_SUBJECT="$(git log -1 --pretty=%s)"
+          SHORT_SHA="${GITHUB_SHA::7}"
+          if [ -n "$CUSTOM_MESSAGE" ]; then
+            UPDATE_MESSAGE="$CUSTOM_MESSAGE"
+          else
+            UPDATE_MESSAGE="${COMMIT_SUBJECT} (${SHORT_SHA})"
+          fi
+
+          eas update \
+            --channel "$TARGET_CHANNEL" \
+            --environment "$TARGET_CHANNEL" \
+            --platform "$TARGET_PLATFORM" \
+            --message "$UPDATE_MESSAGE" \
+            --non-interactive \
+            --json > eas-update-result.json
+
+          cat eas-update-result.json
+
+          GROUP_ID="$(node -e "const d = JSON.parse(require('fs').readFileSync('eas-update-result.json','utf8')); console.log(Array.isArray(d) ? (d[0]?.group ?? '') : (d?.group ?? ''));")"
+          echo "group_id=${GROUP_ID}" >> "$GITHUB_OUTPUT"
+          echo "message=${UPDATE_MESSAGE}" >> "$GITHUB_OUTPUT"
+
+      - name: Write workflow summary
+        if: always()
+        env:
+          SHOULD_PUBLISH: ${{ steps.compat.outputs.should_publish }}
+          NATIVE_COMPATIBLE: ${{ steps.compat.outputs.native_compatible }}
+          REASON: ${{ steps.compat.outputs.reason }}
+          RUNTIME_VERSION: ${{ steps.compat.outputs.runtime_version }}
+          MATCHED_BUILD_ID: ${{ steps.compat.outputs.matched_build_id }}
+          GROUP_ID: ${{ steps.publish.outputs.group_id }}
+          UPDATE_MESSAGE: ${{ steps.publish.outputs.message }}
+          TARGET_CHANNEL: ${{ github.event_name == 'workflow_dispatch' && inputs.channel || 'production' }}
+          TARGET_PLATFORM: ${{ github.event_name == 'workflow_dispatch' && inputs.platform || 'android' }}
+        run: |
+          {
+            echo "## TaskNote EAS OTA Summary"
+            echo ""
+            echo "- **Event:** \`${{ github.event_name }}\`"
+            echo "- **Commit:** \`${GITHUB_SHA::7}\`"
+            echo "- **Channel:** \`${TARGET_CHANNEL}\`"
+            echo "- **Runtime version:** \`${RUNTIME_VERSION}\`"
+            echo "- **Native compatibility:** \`${NATIVE_COMPATIBLE}\`"
+            if [ -n "${MATCHED_BUILD_ID}" ]; then
+              echo "- **Matched finished APK build:** \`${MATCHED_BUILD_ID}\`"
+            fi
+            echo "- **Decision:** \`${SHOULD_PUBLISH}\` — ${REASON}"
+            if [ -n "${GROUP_ID}" ]; then
+              echo "- **Published platform(s):** \`${TARGET_PLATFORM}\`"
+              echo "- **Update message:** ${UPDATE_MESSAGE}"
+              echo "- **Update group ID:** \`${GROUP_ID}\`"
+              echo ""
+              echo "### Rollback command"
+              echo '```bash'
+              echo "npx --yes eas-cli@latest update:rollback ${GROUP_ID} --platform ${TARGET_PLATFORM} --message \"Rollback ${GROUP_ID}\""
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
